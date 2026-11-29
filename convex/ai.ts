@@ -32,7 +32,7 @@ export const generateCodeReply = action({
       .join("\n\n");
 
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: "gemini-3.8-flash",
       contents: `You are an expert full-stack AI coding assistant. Provide clean, production-ready code with clear explanations.\n\nConversation so far:\n${formattedHistory}\n\nUser: ${prompt}`,
     });
 
