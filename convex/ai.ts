@@ -31,12 +31,25 @@ export const generateCodeReply = action({
       .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`)
       .join("\n\n");
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents: `You are an expert full-stack AI coding assistant. Provide clean, production-ready code with clear explanations.\n\nConversation so far:\n${formattedHistory}\n\nUser: ${prompt}`,
-    });
+    const fullContents = `You are an expert full-stack AI coding assistant. Provide clean, production-ready code with clear explanations.\n\nConversation so far:\n${formattedHistory}\n\nUser: ${prompt}`;
 
-    const reply = response.text ?? "Sorry, I could not generate a response.";
+    let reply = "Sorry, I could not generate a response.";
+    const models = ["gemini-3.8-flash", "gemini-3.8-flash-lite"];
+
+    for (const model of models) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: fullContents,
+        });
+        if (response.text) {
+          reply = response.text;
+          break;
+        }
+      } catch (err) {
+        if (model === models[models.length - 1]) throw err;
+      }
+    }
 
     await ctx.runMutation(internal.messages.saveAssistantMessage, {
       userId: identity.subject,
