@@ -34,7 +34,7 @@ export const generateCodeReply = action({
     const fullContents = `You are an expert full-stack AI coding assistant. Provide clean, concise, production-ready code.\n\nConversation so far:\n${formattedHistory}\n\nUser: ${prompt}`;
 
     let reply = "Sorry, I could not generate a response.";
-    const models = ["gemini-3.8-flash", "gemini-3.8-flash-lite"];
+    const models = ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.0-flash"];
 
     for (const model of models) {
       try {
