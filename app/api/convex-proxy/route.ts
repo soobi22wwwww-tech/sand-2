@@ -3,6 +3,8 @@ import { auth } from "@clerk/nextjs/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
 
+export const maxDuration = 60;
+
 export async function GET() {
   try {
     const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL!;

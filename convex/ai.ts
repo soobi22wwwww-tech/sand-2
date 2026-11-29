@@ -31,7 +31,7 @@ export const generateCodeReply = action({
       .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`)
       .join("\n\n");
 
-    const fullContents = `You are an expert full-stack AI coding assistant. Provide clean, production-ready code with clear explanations.\n\nConversation so far:\n${formattedHistory}\n\nUser: ${prompt}`;
+    const fullContents = `You are an expert full-stack AI coding assistant. Provide clean, concise, production-ready code.\n\nConversation so far:\n${formattedHistory}\n\nUser: ${prompt}`;
 
     let reply = "Sorry, I could not generate a response.";
     const models = ["gemini-3.8-flash", "gemini-3.8-flash-lite"];
