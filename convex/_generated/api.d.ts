@@ -8,7 +8,9 @@
  * @module
  */
 
+import type * as ai from "../ai.js";
 import type * as http from "../http.js";
+import type * as messages from "../messages.js";
 import type * as polar from "../polar.js";
 
 import type {
@@ -18,7 +20,9 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  ai: typeof ai;
   http: typeof http;
+  messages: typeof messages;
   polar: typeof polar;
 }>;
 
