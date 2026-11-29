@@ -88,7 +88,8 @@ export const saveSubscriptionFromPolar = mutation({
             const sdk = new PolarSDK({
                 //@ts-ignore
                 accessToken: process.env.POLAR_ORGANIZATION_TOKEN!,
-                server: 'sandbox',
+                // @ts-ignore
+                server: (process.env.POLAR_SERVER as 'sandbox' | 'production') ?? 'sandbox',
             });
             const subs = await sdk.subscriptions.list({active: true});
             const match = subs.result.items.find((s : any) => s.customer?.email === identity.email );
