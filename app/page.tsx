@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+
 import { useAction, useQuery } from "convex/react";
 import { CheckoutLink, CustomerPortalLink } from "@convex-dev/polar/react";
 import { SignInButton, UserButton, useUser } from "@clerk/nextjs";
@@ -11,12 +11,6 @@ export default function HomePage() {
   const products = useQuery(api.polar.listAllProducts);
   const sub = useQuery(api.polar.getSubscriptionStatus);
   const syncSub = useAction(api.polar.syncMySubscription);
-
-  useEffect(() => {
-    if (isSignedIn) {
-      syncSub().catch(console.error);
-    }
-  }, [isSignedIn, syncSub]);
 
   const proProduct = products?.[0];
 
