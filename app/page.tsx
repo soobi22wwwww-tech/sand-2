@@ -5,17 +5,50 @@ import { SignInButton, UserButton, useUser } from "@clerk/nextjs";
 import { CheckoutLink } from "@convex-dev/polar/react";
 import { api } from "@/convex/_generated/api";
 
-type Product = {
-  id: string;
-  name: string;
-  prices?: { priceAmount?: number; recurringInterval?: string | null }[];
-};
+type Product = { id: string; name: string };
+type Message = { _id?: string; role: "user" | "assistant"; content: string };
 
-type Message = {
-  _id?: string;
-  role: "user" | "assistant";
-  content: string;
-};
+function MessageContent({ content }: { content: string }) {
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+
+  const copyCode = async (idx: number, code: string) => {
+    await navigator.clipboard.writeText(code);
+    setCopiedIdx(idx);
+    setTimeout(() => setCopiedIdx(null), 2000);
+  };
+
+  return (
+    <div className="space-y-2">
+      {content.split(/(```[\s\(\S\)]*?```)/g).map((part, i) => {
+        if (!part.startsWith("```") || !part.endsWith("```")) {
+          return part.trim() ? <p key={i} className="whitespace-pre-wrap">{part}</p> : null;
+        }
+        const inner = part.slice(3, -3);
+        const nl = inner.indexOf("\n");
+        const lang = nl !== -1 ? inner.slice(0, nl).trim() : "code";
+        const code = nl !== -1 ? inner.slice(nl + 1).trim() : inner.trim();
+
+        return (
+          <div key={i} className="my-2 overflow-hidden rounded-lg border border-zinc-700 bg-zinc-950">
+            <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-3 py-1 text-xs text-zinc-400">
+              <span>{lang}</span>
+              <button
+                type="button"
+                onClick={() => copyCode(i, code)}
+                className="rounded bg-zinc-800 px-2 py-0.5 text-zinc-200 hover:bg-zinc-700"
+              >
+                {copiedIdx === i ? "✓ Copied" : "Copy"}
+              </button>
+            </div>
+            <pre className="overflow-x-auto p-3 text-xs font-mono text-emerald-300">
+              <code>{code}</code>
+            </pre>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function HomePage() {
   const { isSignedIn, isLoaded } = useUser();
@@ -30,10 +63,7 @@ export default function HomePage() {
     try {
       const res = await fetch("/api/convex-proxy");
       const data = await res.json();
-      if (data.error) {
-        setError(data.error);
-        return;
-      }
+      if (data.error) return setError(data.error);
       setProducts(data.products ?? []);
       setIsPro(Boolean(data.sub?.isPro));
       setMessages(data.messages ?? []);
@@ -44,33 +74,27 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    if (isLoaded) {
-      loadData();
-    }
+    if (isLoaded) loadData();
   }, [isLoaded, isSignedIn, loadData]);
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!prompt.trim() || sending) return;
-
-    const currentPrompt = prompt.trim();
+    const text = prompt.trim();
     setPrompt("");
     setSending(true);
     setError(null);
-    setMessages((prev) => [...prev, { role: "user", content: currentPrompt }]);
+    setMessages((prev) => [...prev, { role: "user", content: text }]);
 
     try {
       const res = await fetch("/api/convex-proxy", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: currentPrompt }),
+        body: JSON.stringify({ prompt: text }),
       });
       const data = await res.json();
-      if (!res.ok || data.error) {
-        setError(data.error || "Something went wrong.");
-      } else {
-        await loadData();
-      }
+      if (!res.ok || data.error) setError(data.error || "Something went wrong.");
+      else await loadData();
     } catch {
       setError("Failed to reach AI server.");
     } finally {
@@ -81,32 +105,20 @@ export default function HomePage() {
   const proProduct = products?.[0];
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center p-6">
+    <main className="min-h-screen bg-zinc-950 text-zinc-100 flex justify-center p-6">
       <div className="w-full max-w-3xl rounded-2xl border border-zinc-800 bg-zinc-900/80 p-6 shadow-xl">
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-zinc-800 pb-4 mb-6">
           <div className="flex items-center gap-3">
             <h1 className="text-xl font-bold">Gemini AI Coding Studio</h1>
             {isSignedIn && (
-              <span
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                  isPro === null
-                    ? "bg-zinc-800 text-zinc-400"
-                    : isPro
-                    ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                    : "bg-zinc-800 text-zinc-300 border border-zinc-700"
-                }`}
-              >
+              <span className={`rounded-full px-3 py-1 text-xs font-semibold border ${isPro ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" : "bg-zinc-800 text-zinc-300 border-zinc-700"}`}>
                 {isPro === null ? "CHECKING..." : isPro ? "PRO ACTIVE" : "FREE"}
               </span>
             )}
           </div>
           <div className="flex items-center gap-3">
             {isSignedIn && (
-              <button
-                onClick={loadData}
-                className="text-xs text-zinc-400 hover:text-white border border-zinc-700 rounded-lg px-2.5 py-1.5"
-              >
+              <button onClick={loadData} className="text-xs text-zinc-400 hover:text-white border border-zinc-700 rounded-lg px-2.5 py-1.5">
                 Refresh
               </button>
             )}
@@ -114,12 +126,9 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Signed Out State */}
         {!isSignedIn ? (
           <div className="text-center py-12 space-y-4">
-            <p className="text-zinc-400">
-              Sign in to access your AI Coding Assistant or upgrade to Pro.
-            </p>
+            <p className="text-zinc-400">Sign in to access your AI Coding Assistant or upgrade to Pro.</p>
             <SignInButton mode="modal">
               <button className="rounded-xl bg-blue-600 hover:bg-blue-500 px-6 py-3 font-semibold text-white">
                 Sign In with Clerk
@@ -127,20 +136,9 @@ export default function HomePage() {
             </SignInButton>
           </div>
         ) : !isPro ? (
-          /* Free Plan / Upgrade Gate */
           <div className="space-y-4 py-6">
-            <p className="text-zinc-300">
-              You are currently on the <strong>Free plan</strong>. Upgrade to{" "}
-              <strong>Pro</strong> to unlock unlimited Gemini AI code generation,
-              debugging, and explanations.
-            </p>
-
-            {error && (
-              <p className="text-sm text-red-400 bg-red-950/40 border border-red-900 rounded-lg p-3">
-                {error}
-              </p>
-            )}
-
+            <p className="text-zinc-300">Upgrade to <strong>Pro</strong> to unlock Gemini AI code generation.</p>
+            {error && <p className="text-sm text-red-400">{error}</p>}
             {products === null ? (
               <p className="text-sm text-amber-400">Loading plans...</p>
             ) : proProduct ? (
@@ -152,43 +150,28 @@ export default function HomePage() {
                 Upgrade to {proProduct.name}
               </CheckoutLink>
             ) : (
-              <p className="text-sm text-amber-400">
-                No Polar products found. Run <code>polar:syncProducts</code> in Convex.
-              </p>
+              <p className="text-sm text-amber-400">No Polar products found.</p>
             )}
           </div>
         ) : (
-          /* Pro Active: AI Coding Assistant Chat */
           <div className="space-y-4">
-            <div className="h-96 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-950 p-4 space-y-4">
+            <div className="h-115 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-950 p-4 space-y-4">
               {messages.length === 0 ? (
-                <p className="text-sm text-zinc-500 text-center mt-32">
-                  Ask me to write, debug, or explain any code!
-                </p>
+                <p className="text-sm text-zinc-500 text-center mt-40">Ask me to write, debug, or explain any code!</p>
               ) : (
                 messages.map((m, idx) => (
                   <div
                     key={m._id ?? idx}
-                    className={`rounded-xl p-3 text-sm whitespace-pre-wrap ${
-                      m.role === "user"
-                        ? "bg-blue-600/20 border border-blue-500/30 text-blue-100 ml-8"
-                        : "bg-zinc-900 border border-zinc-800 text-zinc-200 mr-8"
-                    }`}
+                    className={`rounded-xl p-3.5 text-sm ${m.role === "user" ? "bg-blue-600/20 border border-blue-500/30 text-blue-100 ml-8 whitespace-pre-wrap" : "bg-zinc-900 border border-zinc-800 text-zinc-200 mr-4"}`}
                   >
-                    <div className="text-xs font-semibold mb-1 opacity-60">
-                      {m.role === "user" ? "You" : "Gemini AI"}
-                    </div>
-                    {m.content}
+                    <div className="text-xs font-semibold mb-1 opacity-60">{m.role === "user" ? "You" : "Gemini AI"}</div>
+                    {m.role === "assistant" ? <MessageContent content={m.content} /> : m.content}
                   </div>
                 ))
               )}
             </div>
 
-            {error && (
-              <p className="text-sm text-red-400 bg-red-950/40 border border-red-900 rounded-lg p-3">
-                {error}
-              </p>
-            )}
+            {error && <p className="text-sm text-red-400 bg-red-950/40 border border-red-900 rounded-lg p-3">{error}</p>}
 
             <form onSubmit={handleSend} className="flex gap-2">
               <input
