@@ -3,8 +3,6 @@ import { auth } from "@clerk/nextjs/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
 
-export const maxDuration = 60;
-
 export async function GET() {
   try {
     const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL!;
@@ -52,11 +50,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ url: result.url });
     }
 
-    const { prompt } = body;
-    await client.mutation(api.messages.sendUserMessage, { content: prompt });
-    const reply = await client.action(api.ai.generateCodeReply, { prompt });
+    const sub = await client.query(api.polar.getSubscriptionStatus);
+    if (!sub?.isPro) {
+      return NextResponse.json({ error: "Pro subscription required." }, { status: 403 });
+    }
 
-    return NextResponse.json({ reply });
+    await client.mutation(api.messages.enqueuePrompt, { content: body.prompt });
+    return NextResponse.json({ queued: true });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Request failed";
     return NextResponse.json({ error: message }, { status: 500 });

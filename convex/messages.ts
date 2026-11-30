@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query, internalMutation, internalQuery } from "./_generated/server";
+import { internal } from "./_generated/api";
 
 export const listMessages = query({
   args: {},
@@ -15,7 +16,7 @@ export const listMessages = query({
   },
 });
 
-export const sendUserMessage = mutation({
+export const enqueuePrompt = mutation({
   args: { content: v.string() },
   handler: async (ctx, { content }) => {
     const identity = await ctx.auth.getUserIdentity();
@@ -26,6 +27,11 @@ export const sendUserMessage = mutation({
       role: "user",
       content,
       createdAt: Date.now(),
+    });
+
+    await ctx.scheduler.runAfter(0, internal.ai.generateCodeReply, {
+      userId: identity.subject,
+      prompt: content,
     });
   },
 });

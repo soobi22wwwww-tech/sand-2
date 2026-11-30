@@ -76,6 +76,15 @@ export default function HomePage() {
     if (isLoaded) loadData();
   }, [isLoaded, isSignedIn, loadData]);
 
+  const isWaitingForReply =
+    isPro && messages.length > 0 && messages[messages.length - 1].role === "user";
+
+  useEffect(() => {
+    if (!isWaitingForReply) return;
+    const timer = setInterval(loadData, 2000);
+    return () => clearInterval(timer);
+  }, [isWaitingForReply, loadData]);
+
   const handleCheckout = async (productId: string) => {
     setCheckingOut(true);
     setError(null);
@@ -100,7 +109,7 @@ export default function HomePage() {
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!prompt.trim() || sending) return;
+    if (!prompt.trim() || sending || isWaitingForReply) return;
     const text = prompt.trim();
     setPrompt("");
     setSending(true);
@@ -191,6 +200,11 @@ export default function HomePage() {
                   </div>
                 ))
               )}
+              {isWaitingForReply && (
+                <div className="rounded-xl p-3.5 text-xs text-amber-400 bg-zinc-900/60 border border-zinc-800 mr-4 animate-pulse">
+                  Gemini AI is writing your code...
+                </div>
+              )}
             </div>
 
             {error && <p className="text-sm text-red-400 bg-red-950/40 border border-red-900 rounded-lg p-3">{error}</p>}
@@ -205,10 +219,10 @@ export default function HomePage() {
               />
               <button
                 type="submit"
-                disabled={sending || !prompt.trim()}
+                disabled={sending || Boolean(isWaitingForReply) || !prompt.trim()}
                 className="rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-5 py-3 text-sm font-semibold text-white"
               >
-                {sending ? "Thinking..." : "Send"}
+                {sending || isWaitingForReply ? "Generating..." : "Send"}
               </button>
             </form>
           </div>
