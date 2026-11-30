@@ -1,14 +1,10 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
-import { ConvexClientProvider } from "./ConvexClientProvider";
-
-const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Convex + Clerk + Polar SaaS",
-  description: "Real-time subscriptions with Next.js, Clerk, Convex, and Polar",
+  title: "Gemini AI Coding Studio",
+  description: "AI Coding Assistant powered by Gemini, Convex, Clerk, and Polar",
 };
 
 export default function RootLayout({
@@ -19,9 +15,7 @@ export default function RootLayout({
   return (
     <ClerkProvider>
       <html lang="en">
-        <body className={inter.className}>
-          <ConvexClientProvider>{children}</ConvexClientProvider>
-        </body>
+        <body>{children}</body>
       </html>
     </ClerkProvider>
   );

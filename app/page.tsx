@@ -2,8 +2,6 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { SignInButton, UserButton, useUser } from "@clerk/nextjs";
-import { CheckoutLink } from "@convex-dev/polar/react";
-import { api } from "@/convex/_generated/api";
 
 type Product = { id: string; name: string };
 type Message = { _id?: string; role: "user" | "assistant"; content: string };
@@ -57,6 +55,7 @@ export default function HomePage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [prompt, setPrompt] = useState("");
   const [sending, setSending] = useState(false);
+  const [checkingOut, setCheckingOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
@@ -76,6 +75,28 @@ export default function HomePage() {
   useEffect(() => {
     if (isLoaded) loadData();
   }, [isLoaded, isSignedIn, loadData]);
+
+  const handleCheckout = async (productId: string) => {
+    setCheckingOut(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/convex-proxy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "checkout", productId }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error || !data.url) {
+        setError(data.error || "Could not start checkout.");
+      } else {
+        window.location.href = data.url;
+      }
+    } catch {
+      setError("Failed to connect to checkout.");
+    } finally {
+      setCheckingOut(false);
+    }
+  };
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,13 +163,14 @@ export default function HomePage() {
             {products === null ? (
               <p className="text-sm text-amber-400">Loading plans...</p>
             ) : proProduct ? (
-              <CheckoutLink
-                polarApi={{ generateCheckoutLink: api.polar.generateCheckoutLink }}
-                productIds={[proProduct.id]}
-                className="inline-block rounded-xl bg-emerald-600 hover:bg-emerald-500 px-6 py-3 font-semibold text-white cursor-pointer"
+              <button
+                type="button"
+                disabled={checkingOut}
+                onClick={() => handleCheckout(proProduct.id)}
+                className="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-6 py-3 font-semibold text-white cursor-pointer"
               >
-                Upgrade to {proProduct.name}
-              </CheckoutLink>
+                {checkingOut ? "Opening Checkout..." : `Upgrade to ${proProduct.name}`}
+              </button>
             ) : (
               <p className="text-sm text-amber-400">No Polar products found.</p>
             )}

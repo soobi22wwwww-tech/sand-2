@@ -31,7 +31,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const { prompt } = await req.json();
+    const body = await req.json();
     const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL!;
     const client = new ConvexHttpClient(convexUrl);
 
@@ -42,12 +42,23 @@ export async function POST(req: Request) {
     }
     client.setAuth(token);
 
+    if (body.action === "checkout") {
+      const origin = new URL(req.url).origin;
+      const result = await client.action(api.polar.generateCheckoutLink, {
+        productIds: [body.productId],
+        origin,
+        successUrl: `${origin}/?checkout=success`,
+      });
+      return NextResponse.json({ url: result.url });
+    }
+
+    const { prompt } = body;
     await client.mutation(api.messages.sendUserMessage, { content: prompt });
     const reply = await client.action(api.ai.generateCodeReply, { prompt });
 
     return NextResponse.json({ reply });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "AI request failed";
+    const message = err instanceof Error ? err.message : "Request failed";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
