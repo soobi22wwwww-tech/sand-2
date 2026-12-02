@@ -250,7 +250,7 @@ export default function HomePage() {
                 <UserButton />
               </div>
 
-              <div className="h-[400px] overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-950 p-4 space-y-4">
+              <div className="h-100 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-950 p-4 space-y-4">
                 {messages.length === 0 ? (
                   <p className="text-sm text-zinc-500 text-center mt-40">
                     Ask me to write, debug, or explain any code!
