@@ -183,7 +183,7 @@ export default function StudioPage() {
         </SignInButton>
       ) : (
         <div className="flex items-center gap-2 text-sm text-zinc-300">
-          <span className="truncate max-w-[120px]">
+          <span className="truncate max-w-30">
             {user?.primaryEmailAddress?.emailAddress ?? "You"}
           </span>
           <UserButton />
