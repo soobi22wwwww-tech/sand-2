@@ -9,6 +9,54 @@ type Message = { _id?: string; role: "user" | "assistant"; content: string };
 
 const VIEWS: View[] = ["landing", "signin", "chat", "upgrade"];
 
+function MessageContent({ content }: { content: string }) {
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+
+  const copyCode = async (idx: number, code: string) => {
+    await navigator.clipboard.writeText(code);
+    setCopiedIdx(idx);
+    setTimeout(() => setCopiedIdx(null), 2000);
+  };
+
+  return (
+    <div className="space-y-2">
+      {content.split(/(```[\s\S]*?```)/g).map((part, i) => {
+        if (!part.startsWith("```") || !part.endsWith("```")) {
+          return part.trim() ? (
+            <p key={i} className="whitespace-pre-wrap text-zinc-200">
+              {part}
+            </p>
+          ) : null;
+        }
+        const inner = part.slice(3, -3);
+        const nl = inner.indexOf("\n");
+        const lang = nl !== -1 ? inner.slice(0, nl).trim() : "code";
+        const code = nl !== -1 ? inner.slice(nl + 1).trim() : inner.trim();
+
+        return (
+          <div key={i} className="my-2 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900">
+            <div className="flex items-center justify-between border-b border-zinc-800 px-3 py-1.5 text-xs text-zinc-500">
+              <span>{lang}</span>
+              <button
+                type="button"
+                onClick={() => copyCode(i, code)}
+                className={`rounded bg-zinc-800 px-2 py-0.5 text-zinc-300 text-xs hover:bg-zinc-700 transition ${
+                  copiedIdx === i ? "bg-emerald-600 text-white" : ""
+                }`}
+              >
+                {copiedIdx === i ? "✓ Copied" : "Copy"}
+              </button>
+            </div>
+            <pre className="overflow-x-auto p-3 text-xs font-mono text-emerald-300">
+              <code>{code}</code>
+            </pre>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function StudioPage() {
   const { isSignedIn, isLoaded, user } = useUser();
   const [view, setView] = useState<View>("landing");
@@ -112,8 +160,8 @@ export default function StudioPage() {
     <button
       key={v}
       onClick={() => navigate(v)}
-      className={`px-3 py-2 rounded text-sm ${
-        view === v ? "bg-blue-600 text-white" : "text-zinc-400 hover:text-white"
+      className={`px-3 py-2 rounded text-sm transition ${
+        view === v ? "bg-blue-600 text-white" : "text-zinc-400 hover:text-white hover:bg-zinc-800"
       }`}
     >
       {v}
@@ -144,7 +192,7 @@ export default function StudioPage() {
           <div className="flex items-center justify-between h-16">
             <button
               onClick={() => navigate("landing")}
-              className="font-bold text-xl text-white"
+              className="font-bold text-xl text-white tracking-tight"
             >
               Gemini Studio
             </button>
@@ -163,13 +211,13 @@ export default function StudioPage() {
           <div className="flex gap-3">
             <button
               onClick={() => navigate("signin")}
-              className="bg-blue-600 px-6 py-3 rounded font-semibold text-white"
+              className="bg-blue-600 px-6 py-3 rounded font-semibold text-white hover:bg-blue-500 transition"
             >
               Sign In
             </button>
             <button
               onClick={() => navigate("chat")}
-              className="border border-zinc-700 px-6 py-3 rounded font-semibold text-zinc-100"
+              className="border border-zinc-700 px-6 py-3 rounded font-semibold text-zinc-100 hover:bg-zinc-800 transition"
             >
               Chat
             </button>
@@ -183,7 +231,7 @@ export default function StudioPage() {
             <h2 className="text-2xl font-bold mb-4 text-white">Sign in</h2>
             {!isSignedIn ? (
               <SignInButton mode="modal">
-                <button className="w-full bg-blue-600 py-3 rounded font-semibold text-white">
+                <button className="w-full bg-blue-600 py-3 rounded font-semibold text-white hover:bg-blue-500 transition">
                   Sign In with Clerk
                 </button>
               </SignInButton>
@@ -195,21 +243,21 @@ export default function StudioPage() {
                 {isPro ? (
                   <button
                     onClick={() => navigate("chat")}
-                    className="w-full bg-emerald-600 py-3 rounded font-semibold text-white"
+                    className="w-full bg-emerald-600 py-3 rounded font-semibold text-white hover:bg-emerald-500 transition"
                   >
                     Go to AI Chat
                   </button>
                 ) : (
                   <button
                     onClick={() => navigate("upgrade")}
-                    className="w-full border py-3 rounded font-semibold text-zinc-100"
+                    className="w-full border border-zinc-700 py-3 rounded font-semibold text-zinc-100 hover:bg-zinc-800 transition"
                   >
                     Upgrade to Pro
                   </button>
                 )}
                 <button
                   onClick={() => navigate("landing")}
-                  className="mt-3 w-full border py-3 rounded font-semibold text-zinc-400"
+                  className="mt-3 w-full border border-zinc-800 py-3 rounded font-semibold text-zinc-400 hover:text-white transition"
                 >
                   Back
                 </button>
@@ -230,7 +278,7 @@ export default function StudioPage() {
               <button
                 disabled={checkingOut}
                 onClick={() => handleCheckout(proProduct.id)}
-                className="w-full bg-emerald-600 py-4 rounded font-semibold text-white disabled:opacity-60"
+                className="w-full bg-emerald-600 py-4 rounded font-semibold text-white disabled:opacity-60 hover:bg-emerald-500 transition"
               >
                 {checkingOut ? "Opening…" : `Get ${proProduct.name}`}
               </button>
@@ -239,7 +287,7 @@ export default function StudioPage() {
             )}
             <button
               onClick={() => navigate("landing")}
-              className="mt-4 w-full border py-3 rounded font-semibold text-zinc-400"
+              className="mt-4 w-full border border-zinc-800 py-3 rounded font-semibold text-zinc-400 hover:text-white transition"
             >
               Back
             </button>
@@ -254,7 +302,7 @@ export default function StudioPage() {
               <h2 className="text-2xl font-bold mb-2 text-white">Sign in to chat</h2>
               <button
                 onClick={() => navigate("signin")}
-                className="mt-4 bg-blue-600 px-6 py-3 rounded font-semibold text-white"
+                className="mt-4 bg-blue-600 px-6 py-3 rounded font-semibold text-white hover:bg-blue-500 transition"
               >
                 Sign In
               </button>
@@ -269,7 +317,7 @@ export default function StudioPage() {
                 <button
                   disabled={checkingOut}
                   onClick={() => handleCheckout(proProduct.id)}
-                  className="mt-4 w-full bg-emerald-600 py-4 rounded font-semibold text-white disabled:opacity-60"
+                  className="mt-4 w-full bg-emerald-600 py-4 rounded font-semibold text-white disabled:opacity-60 hover:bg-emerald-500 transition"
                 >
                   {checkingOut ? "Opening…" : `Upgrade to ${proProduct.name}`}
                 </button>
@@ -280,7 +328,7 @@ export default function StudioPage() {
           ) : (
             <div className="flex-1 flex flex-col max-w-3xl mx-auto">
               <div className="border-b border-zinc-800 p-4">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                   <span className="text-white font-bold">Gemini AI</span>
                   <UserButton />
                 </div>
@@ -294,21 +342,25 @@ export default function StudioPage() {
                   messages.map((m, i) => (
                     <div
                       key={m._id ?? i}
-                      className={`max-w-[85%] rounded-lg p-3 text-sm whitespace-pre-wrap ${
+                      className={`max-w-[85%] rounded-lg p-3.5 text-sm whitespace-pre-wrap ${
                         m.role === "user"
-                          ? "ml-auto bg-blue-600/20 text-blue-100"
+                          ? "ml-auto bg-blue-600/20 border border-blue-500/30 text-blue-100"
                           : "mr-auto bg-zinc-900 border border-zinc-800 text-zinc-200"
                       }`}
                     >
                       <div className="text-xs font-semibold mb-1 opacity-60">
                         {m.role === "user" ? "You" : "Gemini"}
                       </div>
-                      <div className="whitespace-pre-wrap">{m.content}</div>
+                      {m.role === "assistant" ? (
+                        <MessageContent content={m.content} />
+                      ) : (
+                        <div className="whitespace-pre-wrap">{m.content}</div>
+                      )}
                     </div>
                   ))
                 )}
                 {isWaitingForReply && (
-                  <p className="ml-auto text-amber-400 text-sm">
+                  <p className="ml-auto text-amber-400 text-sm animate-pulse">
                     Gemini is writing…
                   </p>
                 )}
@@ -319,14 +371,14 @@ export default function StudioPage() {
                     type="text"
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
-                    placeholder="Ask Gemini…"
-                    className="flex-1 rounded border border-zinc-700 bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
+                    placeholder="Ask Gemini to write or debug code…"
+                    className="flex-1 rounded border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-white disabled:opacity-50 focus:outline-none focus:border-blue-500"
                     disabled={sending || isWaitingForReply}
                   />
                   <button
                     type="submit"
                     disabled={sending || isWaitingForReply || !prompt.trim()}
-                    className="bg-blue-600 px-5 py-2 rounded font-semibold text-white disabled:opacity-50"
+                    className="bg-blue-600 px-5 py-2.5 rounded font-semibold text-white disabled:opacity-50 hover:bg-blue-500 transition"
                   >
                     {sending || isWaitingForReply ? "Generating…" : "Send"}
                   </button>
