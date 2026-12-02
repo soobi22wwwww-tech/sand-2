@@ -210,7 +210,7 @@ export default function StudioPage() {
 
   // ================= LANDING =================
   const LandingView = () => (
-    <section className="min-h-screen flex flex-col items-center justify-center px-6 text-center bg-gradient-to-b from-zinc-950 via-zinc-900 to-zinc-950">
+    <section className="min-h-screen flex flex-col items-center justify-center px-6 text-center bg-linear-to-b from-zinc-950 via-zinc-900 to-zinc-950">
       <div className="max-w-3xl">
         <div className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-1 text-xs font-semibold text-blue-400 mb-6 backdrop-blur-sm">
           AI Coding Assistant
