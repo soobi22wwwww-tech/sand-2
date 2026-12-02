@@ -148,7 +148,7 @@ export default function HomePage() {
             AI Coding Assistant
           </div>
           <h1 className="text-4xl md:text-7xl font-bold tracking-tight mb-6 leading-tight">
-            <span className="block text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-emerald-400 to-purple-400">
+            <span className="block text-transparent bg-clip-text bg-linear-to-r from-blue-400 via-emerald-400 to-purple-400">
               Gemini AI Coding Studio
             </span>
           </h1>
