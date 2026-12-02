@@ -210,7 +210,7 @@ export default function StudioPage() {
               onClick={() => navigate("landing")}
               className="flex items-center gap-3 font-bold text-xl tracking-tight text-white"
             >
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center text-white text-sm font-bold shadow-lg shadow-blue-500/40">
+              <div className="w-8 h-8 rounded-lg bg-linear-to-br from-blue-500 to-emerald-500 flex items-center justify-center text-white text-sm font-bold shadow-lg shadow-blue-500/40">
                 G
               </div>
               Gemini<span className="text-blue-400">Studio</span>
