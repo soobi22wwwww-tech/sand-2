@@ -1,5 +1,6 @@
 "use client";
 
+import "./queries.css";
 import React, { useState, useEffect, useCallback } from "react";
 import { SignInButton, UserButton, useUser } from "@clerk/nextjs";
 
