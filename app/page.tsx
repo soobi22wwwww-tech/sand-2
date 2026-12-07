@@ -247,7 +247,7 @@ export default function StudioPage() {
             <span className="relative flex h-2 w-2 rounded-full bg-blue-500 animate-ping" />
             AI Coding Assistant
           </div>
-          <h1 className="text-5xl md:text-7xl font-bold tracking-tight mb-6 leading-[1.1] text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-emerald-400 to-purple-500 drop-shadow-lg">
+          <h1 className="text-5xl md:text-7xl font-bold tracking-tight mb-6 leading-[1.1] text-transparent bg-clip-text bg-linear-to-r from-blue-400 via-emerald-400 to-purple-500 drop-shadow-lg">
             Build with{" "}
             <span className="text-transparent bg-clip-text bg-linear-to-r from-blue-400 to-blue-600">
               Gemini
