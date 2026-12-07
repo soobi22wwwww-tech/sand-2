@@ -24,12 +24,12 @@ function MessageContent({ content }: { content: string }) {
     setTimeout(() => setCopiedIdx(null), 2000);
   };
 
-  const parts = content.split(/(```[\s\S]*?(?:```|\$))/g);
+  const segments = content.split("```");
 
   return (
     <div className="space-y-3">
-      {parts.map((part, i) => {
-        if (!part.startsWith("```")) {
+      {segments.map((part, i) => {
+        if (i % 2 === 0) {
           return part.trim() ? (
             <p key={i} className="whitespace-pre-wrap text-zinc-200 leading-relaxed">
               {part}
@@ -37,10 +37,9 @@ function MessageContent({ content }: { content: string }) {
           ) : null;
         }
 
-        const inner = part.replace(/^```/, "").replace(/```$/, "");
-        const nl = inner.indexOf("\n");
-        const lang = nl !== -1 ? inner.slice(0, nl).trim() || "code" : "code";
-        const code = nl !== -1 ? inner.slice(nl + 1).trim() : inner.trim();
+        const nl = part.indexOf("\n");
+        const lang = nl !== -1 ? part.slice(0, nl).trim() || "code" : "code";
+        const code = nl !== -1 ? part.slice(nl + 1).trim() : part.trim();
 
         return (
           <div
@@ -110,7 +109,7 @@ export default function StudioPage() {
 
   const lastMessage = messages[messages.length - 1];
   const isStale = lastMessage?.createdAt
-    ? Date.now() - lastMessage.createdAt > 120_000
+    ? Date.now() - lastMessage.createdAt > 180_000
     : false;
 
   const isWaitingForReply = Boolean(
@@ -284,7 +283,7 @@ export default function StudioPage() {
         <section className="min-h-screen flex items-center justify-center px-6">
           <div className="max-w-md w-full border border-zinc-800 p-8 rounded-2xl bg-zinc-900/80 backdrop-blur-2xl shadow-2xl">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 rounded-xl bg-linear-to-br from-blue-500 to-emerald-500 flex items-center justify-center text-white font-bold shadow-lg shadow-blue-500/40">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center text-white font-bold shadow-lg shadow-blue-500/40">
                 G
               </div>
               <h2 className="text-2xl font-bold text-white">Sign in to Gemini Studio</h2>

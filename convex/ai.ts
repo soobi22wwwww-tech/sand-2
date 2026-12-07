@@ -45,7 +45,7 @@ export const generateCodeReply = internalAction({
             model,
             contents: fullContents,
             config: {
-              maxOutputTokens: 4096,
+              maxOutputTokens: 8192,
               abortSignal: AbortSignal.timeout(90_000),
             },
           });
