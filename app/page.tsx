@@ -24,12 +24,12 @@ function MessageContent({ content }: { content: string }) {
     setTimeout(() => setCopiedIdx(null), 2000);
   };
 
-  const fence = "```";
+  const parts = content.split(/(```[\s\S]*?(?:```|\$))/g);
 
   return (
     <div className="space-y-3">
-      {content.split(new RegExp(`(${fence}[\\s\\S]*?${fence})`, "g")).map((part, i) => {
-        if (!part.startsWith(fence) || !part.endsWith(fence)) {
+      {parts.map((part, i) => {
+        if (!part.startsWith("```")) {
           return part.trim() ? (
             <p key={i} className="whitespace-pre-wrap text-zinc-200 leading-relaxed">
               {part}
@@ -37,9 +37,9 @@ function MessageContent({ content }: { content: string }) {
           ) : null;
         }
 
-        const inner = part.slice(3, -3);
+        const inner = part.replace(/^```/, "").replace(/```$/, "");
         const nl = inner.indexOf("\n");
-        const lang = nl !== -1 ? inner.slice(0, nl).trim() : "code";
+        const lang = nl !== -1 ? inner.slice(0, nl).trim() || "code" : "code";
         const code = nl !== -1 ? inner.slice(nl + 1).trim() : inner.trim();
 
         return (
@@ -110,7 +110,7 @@ export default function StudioPage() {
 
   const lastMessage = messages[messages.length - 1];
   const isStale = lastMessage?.createdAt
-    ? Date.now() - lastMessage.createdAt > 180_000
+    ? Date.now() - lastMessage.createdAt > 120_000
     : false;
 
   const isWaitingForReply = Boolean(
@@ -247,9 +247,9 @@ export default function StudioPage() {
             <span className="relative flex h-2 w-2 rounded-full bg-blue-500 animate-ping" />
             AI Coding Assistant
           </div>
-          <h1 className="text-5xl md:text-7xl font-bold tracking-tight mb-6 leading-[1.1] text-transparent bg-clip-text bg-linear-to-r from-blue-400 via-emerald-400 to-purple-500 drop-shadow-lg">
+          <h1 className="text-5xl md:text-7xl font-bold tracking-tight mb-6 leading-[1.1] text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-emerald-400 to-purple-500 drop-shadow-lg">
             Build with{" "}
-            <span className="text-transparent bg-clip-text bg-linear-to-r from-blue-400 to-blue-600">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-blue-600">
               Gemini
             </span>
           </h1>
@@ -284,7 +284,7 @@ export default function StudioPage() {
         <section className="min-h-screen flex items-center justify-center px-6">
           <div className="max-w-md w-full border border-zinc-800 p-8 rounded-2xl bg-zinc-900/80 backdrop-blur-2xl shadow-2xl">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 rounded-xl bg-linear-to-br from-blue-500 to-emerald-500 flex items-center justify-center text-white font-bold shadow-lg shadow-blue-500/40">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center text-white font-bold shadow-lg shadow-blue-500/40">
                 G
               </div>
               <h2 className="text-2xl font-bold text-white">Sign in to Gemini Studio</h2>
