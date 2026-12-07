@@ -110,7 +110,7 @@ export default function StudioPage() {
 
   const lastMessage = messages[messages.length - 1];
   const isStale = lastMessage?.createdAt
-    ? Date.now() - lastMessage.createdAt > 90_000
+    ? Date.now() - lastMessage.createdAt > 180_000
     : false;
 
   const isWaitingForReply = Boolean(

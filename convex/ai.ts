@@ -32,8 +32,8 @@ export const generateCodeReply = internalAction({
       const models = [
         "gemini-3.5-flash-lite",
         "gemini-3.8-flash",
-        "gemini-2.5-flash",
-        
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
       ];
 
       for (const model of models) {
@@ -42,7 +42,7 @@ export const generateCodeReply = internalAction({
             model,
             contents: fullContents,
             config: {
-              abortSignal: AbortSignal.timeout(45_000),
+              abortSignal: AbortSignal.timeout(120_000),
             },
           });
 
@@ -53,7 +53,7 @@ export const generateCodeReply = internalAction({
         } catch (err: unknown) {
           lastError = err instanceof Error ? err.message : String(err);
           console.error(`Model ${model} failed:`, lastError);
-          await new Promise((r) => setTimeout(r, 2000));
+          await new Promise((r) => setTimeout(r, 3000));
         }
       }
 
