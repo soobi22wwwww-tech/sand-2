@@ -20,28 +20,26 @@ export const generateCodeReply = internalAction({
 
       const ai = new GoogleGenAI({ apiKey });
 
-      // Keep only the last 4 messages and strip old error warnings so prompts stay fast & light
       const recentCleanHistory = history
         .filter((m) => !m.content.startsWith("⚠️"))
         .slice(-4)
         .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 2000)}`)
         .join("\n\n");
 
-      const fullContents = `You are an expert full-stack AI coding assistant. Write clean, concise, working, production-ready code without unnecessary bloat.\n\nRecent context:\n${recentCleanHistory}\n\nUser: ${prompt}`;
+      const fullContents = `You are an expert full-stack AI coding assistant. Write clean, concise, working, production-ready code.\n\nRecent context:\n${recentCleanHistory}\n\nUser: ${prompt}`;
 
       let reply = "";
       let lastError = "";
 
-      const attempts = [
-        { model: "gemini-3.5-flash-lite", waitMs: 2000 },
-        { model: "gemini-3.8-flash", waitMs: 4000 },
-        { model: "gemini-3.5-flash-lite", waitMs: 6000 },
-        { model: "gemini-3.8-flash", waitMs: 8000 },
-        { model: "gemini-3.8-pro", waitMs: 10000 },
-        { model: "gemini-3.5-flash-lite", waitMs: 0 },
+      const models = [
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
+        "gemini-4-hydrogen",
+        "gemini-4-neon",
+        "gemini-3.5-flash-lite",
       ];
 
-      for (const { model, waitMs } of attempts) {
+      for (const model of models) {
         try {
           const response = await ai.models.generateContent({
             model,
@@ -59,9 +57,7 @@ export const generateCodeReply = internalAction({
         } catch (err: unknown) {
           lastError = err instanceof Error ? err.message : String(err);
           console.error(`Model ${model} failed:`, lastError);
-          if (waitMs > 0) {
-            await new Promise((r) => setTimeout(r, waitMs));
-          }
+          await new Promise((r) => setTimeout(r, 1500));
         }
       }
 
