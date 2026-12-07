@@ -6,7 +6,12 @@ import { SignInButton, UserButton, useUser } from "@clerk/nextjs";
 
 type View = "landing" | "signin" | "chat" | "upgrade";
 type Product = { id: string; name: string; price?: string };
-type Message = { _id?: string; role: "user" | "assistant"; content: string; createdAt?: number};
+type Message = {
+  _id?: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt?: number;
+};
 
 const VIEWS: View[] = ["landing", "signin", "chat", "upgrade"];
 
@@ -19,16 +24,19 @@ function MessageContent({ content }: { content: string }) {
     setTimeout(() => setCopiedIdx(null), 2000);
   };
 
+  const fence = "```";
+
   return (
     <div className="space-y-3">
-      {content.split(/(```[\s\S]*?```)/g).map((part, i) => {
-        if (!part.startsWith("```") || !part.endsWith("```")) {
+      {content.split(new RegExp(`(${fence}[\\s\\S]*?${fence})`, "g")).map((part, i) => {
+        if (!part.startsWith(fence) || !part.endsWith(fence)) {
           return part.trim() ? (
             <p key={i} className="whitespace-pre-wrap text-zinc-200 leading-relaxed">
               {part}
             </p>
           ) : null;
         }
+
         const inner = part.slice(3, -3);
         const nl = inner.indexOf("\n");
         const lang = nl !== -1 ? inner.slice(0, nl).trim() : "code";
@@ -39,13 +47,13 @@ function MessageContent({ content }: { content: string }) {
             key={i}
             className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/80 backdrop-blur-sm shadow-lg"
           >
-            <div className="flex items-center justify-between border-b border-zinc-800 px-3 py-2 text-xs text-zinc-500 bg-zinc-950/50">
+            <div className="flex items-center justify-between border-b border-zinc-800 px-3 py-2 text-xs text-zinc-500 bg-zinc-900/50">
               <span className="font-mono tracking-tight">{lang}</span>
               <button
                 type="button"
                 onClick={() => copyCode(i, code)}
                 className={`rounded bg-zinc-800 px-2.5 py-1 text-zinc-300 text-xs hover:bg-zinc-700 transition-colors ${
-                  copiedIdx === i ? "bg-emerald-600 text-white" : ""
+                  copiedIdx === i ? "!bg-emerald-600 !text-white" : ""
                 }`}
               >
                 {copiedIdx === i ? "Copied ✓" : "Copy"}
@@ -60,22 +68,21 @@ function MessageContent({ content }: { content: string }) {
     </div>
   );
 }
-
 export default function StudioPage() {
   const { isSignedIn, isLoaded, user } = useUser();
   const [view, setView] = useState<View>("landing");
-  const [products, setProducts] = useState<Product[] | null>(null);
+  const [products, setProducts] = useState<Array<Product> | null>(null);
   const [isPro, setIsPro] = useState<boolean | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Array<Message>>(new Array());
   const [prompt, setPrompt] = useState("");
   const [sending, setSending] = useState(false);
   const [checkingOut, setCheckingOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const v = (new URLSearchParams(window.location.search).get("view") as View) ?? "landing";
+    const v = new URLSearchParams(window.location.search).get("view") as View;
     if (VIEWS.includes(v)) setView(v);
-  }, []);
+  }, new Array());
 
   const navigate = (next: View) => {
     setView(next);
@@ -88,21 +95,26 @@ export default function StudioPage() {
       const res = await fetch("/api/convex-proxy");
       const data = await res.json();
       if (data.error) return setError(data.error);
-      setProducts(data.products ?? []);
+      setProducts(data.products ?? new Array());
       setIsPro(Boolean(data.sub?.isPro));
-      setMessages(data.messages ?? []);
+      setMessages(data.messages ?? new Array());
       setError(null);
     } catch {
       setError("Network error while loading data.");
     }
-  }, []);
+  }, new Array());
 
   useEffect(() => {
     if (isLoaded) loadData();
   }, [isLoaded, isSignedIn, loadData]);
 
+  const lastMessage = messages[messages.length - 1];
+  const isStale = lastMessage?.createdAt
+    ? Date.now() - lastMessage.createdAt > 90_000
+    : false;
+
   const isWaitingForReply = Boolean(
-    isPro && messages.length > 0 && messages[messages.length - 1].role === "user"
+    isPro && lastMessage?.role === "user" && !isStale
   );
 
   useEffect(() => {
@@ -140,7 +152,10 @@ export default function StudioPage() {
     setPrompt("");
     setSending(true);
     setError(null);
-    setMessages((prev) => [...prev, { role: "user", content: text }]);
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", content: text, createdAt: Date.now() },
+    ]);
 
     try {
       const res = await fetch("/api/convex-proxy", {
@@ -158,8 +173,7 @@ export default function StudioPage() {
     }
   };
 
-  const proProduct = products?.[0];
-
+  const proProduct = products?.at(0);
   const navLink = (v: View) => (
     <button
       key={v}
@@ -195,12 +209,17 @@ export default function StudioPage() {
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 selection:bg-blue-500 selection:text-white">
-      {/* Animated mesh gradient background */}
       <div className="fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,_rgba(59,130,246,0.15)_0%_,rgba(6,18,54,0)_70%_,rgba(6,18,54,0)_100%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(59,130,246,0.15)_0%,rgba(6,18,54,0)_100%)]" />
         <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-blue-600/20 rounded-full blur-[100px] animate-pulse" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-80 h-80 bg-emerald-500/20 rounded-full blur-[100px] animate-pulse" style={{ animationDelay: "2s" }} />
-        <div className="absolute top-[20%] left-[60%] w-64 h-64 bg-purple-600/20 rounded-full blur-[80px] animate-pulse" style={{ animationDelay: "4s" }} />
+        <div
+          className="absolute bottom-[-10%] right-[-10%] w-80 h-80 bg-emerald-500/20 rounded-full blur-[100px] animate-pulse"
+          style={{ animationDelay: "2s" }}
+        />
+        <div
+          className="absolute top-[20%] left-[60%] w-64 h-64 bg-purple-600/20 rounded-full blur-[80px] animate-pulse"
+          style={{ animationDelay: "4s" }}
+        />
       </div>
 
       <nav className="border-b border-zinc-800/50 bg-zinc-950/80 backdrop-blur-md sticky top-0 z-40 shadow-sm">
@@ -229,7 +248,10 @@ export default function StudioPage() {
             AI Coding Assistant
           </div>
           <h1 className="text-5xl md:text-7xl font-bold tracking-tight mb-6 leading-[1.1] text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-emerald-400 to-purple-500 drop-shadow-lg">
-            Build with <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-blue-600">Gemini</span>
+            Build with{" "}
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-blue-600">
+              Gemini
+            </span>
           </h1>
           <p className="text-lg md:text-xl text-zinc-400 mb-12 max-w-xl mx-auto leading-relaxed">
             Your AI coding assistant. Write, debug, and explain code with Gemini. Sign in to unlock
@@ -273,14 +295,14 @@ export default function StudioPage() {
             {!isSignedIn ? (
               <SignInButton mode="modal">
                 <button className="w-full rounded-xl bg-blue-600 py-4 font-semibold text-white shadow-xl shadow-blue-600/40 hover:bg-blue-500 transition-all transform hover:-translate-y-0.5">
-                  Sign In with Clerk
+                  Sign in with Clerk
                 </button>
               </SignInButton>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div className="flex items-center gap-3 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 shadow-lg shadow-emerald-500/10">
-                  <span className="text-emerald-400 font-semibold">✓ You are signed in</span>
-                  <span className="text-xs text-zinc-400">
+                  <span className="text-emerald-400 font-semibold">You are signed in:</span>
+                  <span className="truncate font-mono text-sm">
                     {user?.primaryEmailAddress?.emailAddress ?? user?.firstName ?? "You"}
                   </span>
                 </div>
@@ -288,7 +310,7 @@ export default function StudioPage() {
                 {isPro && (
                   <button
                     onClick={() => navigate("chat")}
-                    className="w-full rounded-xl bg-emerald-600 py-4 font-semibold text-white shadow-xl shadow-emerald-600/30 hover:bg-emerald-500 transition-all transform hover:-translate-y-0.5"
+                    className="w-full rounded-xl bg-emerald-600 py-4 font-semibold text-white shadow-xl shadow-emerald-600/40 hover:bg-emerald-500 transition-all transform hover:-translate-y-0.5"
                   >
                     Go to AI Chat
                   </button>
@@ -296,7 +318,7 @@ export default function StudioPage() {
                 {!isPro && isPro !== null && (
                   <button
                     onClick={() => navigate("upgrade")}
-                    className="w-full rounded-xl border border-zinc-700 bg-zinc-900 py-4 font-semibold text-zinc-100 hover:bg-zinc-800 transition-all transform hover:-translate-y-0.5"
+                    className="w-full rounded-xl border border-zinc-700 bg-zinc-800 py-4 font-semibold text-zinc-100 hover:bg-zinc-700 transition-all transform hover:-translate-y-0.5"
                   >
                     Upgrade to Pro
                   </button>
@@ -317,23 +339,23 @@ export default function StudioPage() {
       {view === "upgrade" && (
         <section className="min-h-screen flex items-center justify-center px-6">
           <div className="max-w-md w-full border border-zinc-800 p-8 rounded-2xl bg-zinc-900/80 backdrop-blur-2xl shadow-2xl text-center">
-            <div className="w-14 h-14 rounded-full bg-emerald-500/20 flex items-center justify-center mx-auto mb-8 text-emerald-400 font-bold text-2xl shadow-lg shadow-emerald-500/30">
-              ♦
+            <div className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center mx-auto mb-8 text-emerald-400 font-bold text-2xl shadow-lg shadow-emerald-500/30">
+              ★
             </div>
             <h2 className="text-2xl font-bold text-white mb-4">Upgrade to Pro</h2>
-            <p className="text-zinc-400 mb-8">
+            <p className="text-zinc-400 mb-6">
               Unlock Gemini AI code generation and save your conversations.
             </p>
             {error && <p className="text-sm text-red-400 mb-6">{error}</p>}
             {products === null ? (
-              <p className="text-zinc-400 mb-6">Loading plans…</p>
+              <p className="text-zinc-400 mb-6">Loading plans...</p>
             ) : proProduct ? (
               <button
                 disabled={checkingOut}
                 onClick={() => handleCheckout(proProduct.id)}
                 className="w-full rounded-xl bg-emerald-600 py-5 font-semibold text-white shadow-xl shadow-emerald-600/30 hover:bg-emerald-500 disabled:opacity-70 disabled:cursor-not-allowed transition-all"
               >
-                {checkingOut ? "Opening Checkout…" : `Get ${proProduct.name} — Pro`}
+                {checkingOut ? "Opening Checkout..." : `Get ${proProduct.name} - Pro`}
               </button>
             ) : (
               <p className="text-sm text-amber-400 mb-6">No Polar products found.</p>
@@ -347,7 +369,6 @@ export default function StudioPage() {
           </div>
         </section>
       )}
-
       {/* Chat */}
       {view === "chat" && (
         <section className="min-h-screen flex flex-col relative z-10">
@@ -362,7 +383,7 @@ export default function StudioPage() {
                 </div>
                 <button
                   onClick={() => navigate("signin")}
-                  className="rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-600/40 hover:bg-blue-500 transition-all"
+                  className="rounded-xl bg-blue-600 px-8 py-3 font-semibold text-white shadow-lg shadow-blue-600/40 hover:bg-blue-500 transition-all"
                 >
                   Go to Sign In
                 </button>
@@ -377,14 +398,14 @@ export default function StudioPage() {
                 </div>
                 {error && <p className="text-sm text-red-400 mb-6">{error}</p>}
                 {products === null ? (
-                  <p className="text-zinc-400 mb-6">Loading plans…</p>
+                  <p className="text-zinc-400 mb-6">Loading plans...</p>
                 ) : proProduct ? (
                   <button
                     disabled={checkingOut}
                     onClick={() => handleCheckout(proProduct.id)}
                     className="w-full rounded-xl bg-emerald-600 py-4 font-semibold text-white shadow-lg shadow-emerald-600/30 hover:bg-emerald-500 disabled:opacity-70 transition-all"
                   >
-                    {checkingOut ? "Opening Checkout…" : `Upgrade to ${proProduct.name}`}
+                    {checkingOut ? "Opening Checkout..." : `Upgrade to ${proProduct.name}`}
                   </button>
                 ) : (
                   <p className="text-sm text-amber-400 mb-6">No Polar products found.</p>
@@ -398,26 +419,27 @@ export default function StudioPage() {
               </div>
             </div>
           ) : (
-            <div className="flex-1 flex flex-col max-w-5xl mx-auto">
-              <header className="border-b border-zinc-800 bg-zinc-900/80 backdrop-blur sticky top-0 z-10">
-                <div className="flex items-center justify-between px-6 py-3">
+            <div className="flex-1 flex flex-col max-w-4xl w-full mx-auto">
+              <header className="border-b border-zinc-800/50 bg-zinc-950/80 backdrop-blur sticky top-0 z-10">
+                <div className="flex items-center justify-between px-6 py-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center text-white text-xs font-bold shadow-lg shadow-blue-500/40">
+                    <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white text-xs font-bold shadow-lg shadow-blue-600/40">
                       G
                     </div>
                     <h2 className="font-semibold text-white">AI Chat</h2>
                   </div>
-                  <UserButton />
                 </div>
               </header>
 
-              <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
+              <div className="flex-1 overflow-y-auto px-6 py-8 space-y-6">
                 {messages.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full pt-20 text-center">
-                    <div className="w-16 h-16 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-4 text-emerald-400 text-xl shadow-lg shadow-emerald-500/20">
-                      ✨
+                    <div className="w-16 h-16 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-4 text-emerald-400 text-xl shadow-lg shadow-emerald-500/10">
+                      ✦
                     </div>
-                    <p className="text-zinc-500 text-sm mt-2">Ask me to write, debug, or explain any code!</p>
+                    <p className="text-zinc-400 text-sm">
+                      Ask me to write, debug, or explain any code!
+                    </p>
                   </div>
                 ) : (
                   messages.map((m, idx) => (
@@ -440,10 +462,12 @@ export default function StudioPage() {
                     </div>
                   ))
                 )}
+
                 {isWaitingForReply && (
-                  <div className="max-w-sm ml-auto rounded-xl p-4 text-xs text-amber-400 bg-zinc-900/60 border border-zinc-800 animate-pulse shadow-lg">
-                    <span className="flex items-center gap-1">
-                      Gemini AI is writing your code… <span className="animate-pulse">·</span>
+                  <div className="max-w-sm ml-auto rounded-xl p-4 text-xs text-amber-400 bg-zinc-900/80 border border-zinc-800 animate-pulse shadow-lg">
+                    <span className="flex items-center gap-2">
+                      Gemini AI is writing your code...
+                      <span className="animate-pulse">•</span>
                     </span>
                   </div>
                 )}
@@ -451,43 +475,39 @@ export default function StudioPage() {
 
               <form
                 onSubmit={handleSend}
-                className="border-t border-zinc-800 bg-zinc-950/80 backdrop-blur p-4 shadow-2xl"
+                className="border-t border-zinc-800 bg-zinc-950/90 backdrop-blur p-4 shadow-2xl"
               >
                 <div className="flex gap-3">
                   <input
                     type="text"
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
-                    placeholder="Ask Gemini to build or debug code…"
+                    placeholder="Ask Gemini to build or debug code..."
                     className="flex-1 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50 transition-all"
                     disabled={sending || Boolean(isWaitingForReply)}
                   />
                   <button
                     type="submit"
                     disabled={sending || Boolean(isWaitingForReply) || !prompt.trim()}
-                    className="rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-600/40 hover:bg-blue-500 disabled:opacity-60 disabled:cursor-not-allowed transition-all transform active:scale-95"
+                    className="rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-600/40 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all transform active:scale-95"
                   >
-                    {sending || isWaitingForReply ? "Generating…" : "Send"}
+                    {sending || isWaitingForReply ? "Generating..." : "Send"}
                   </button>
                 </div>
-                {error && (
-                  <p className="mt-3 text-red-400 text-sm">{error}</p>
-                )}
+                {error && <p className="mt-3 text-red-400 text-sm">{error}</p>}
               </form>
             </div>
           )}
-        </section>
-      )}
 
-      {view !== "landing" && (
-        <div className="fixed bottom-6 left-6 z-40">
-          <button
-            onClick={() => navigate("landing")}
-            className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/80 backdrop-blur px-4 py-2.5 text-xs text-zinc-400 hover:text-white hover:border-zinc-700 shadow-lg transition-all"
-          >
-            ← Back to Home
-          </button>
-        </div>
+          <div className="fixed bottom-6 left-6 z-40">
+            <button
+              onClick={() => navigate("landing")}
+              className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/80 backdrop-blur px-4 py-2.5 text-xs text-zinc-400 hover:text-white hover:border-zinc-700 shadow-lg transition-all"
+            >
+              ← Back to Home
+            </button>
+          </div>
+        </section>
       )}
     </div>
   );
