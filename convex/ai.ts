@@ -20,29 +20,35 @@ export const generateCodeReply = internalAction({
 
       const ai = new GoogleGenAI({ apiKey });
 
-      const formattedHistory = history
-        .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`)
+      // Keep only the last 4 messages and strip old error warnings so prompts stay fast & light
+      const recentCleanHistory = history
+        .filter((m) => !m.content.startsWith("⚠️"))
+        .slice(-4)
+        .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 2000)}`)
         .join("\n\n");
 
-      const fullContents = `You are an expert full-stack AI coding assistant. Provide clean, concise, production-ready code.\n\nConversation so far:\n${formattedHistory}\n\nUser: ${prompt}`;
+      const fullContents = `You are an expert full-stack AI coding assistant. Write clean, concise, working, production-ready code without unnecessary bloat.\n\nRecent context:\n${recentCleanHistory}\n\nUser: ${prompt}`;
 
       let reply = "";
       let lastError = "";
 
-      const models = [
-        "gemini-3.5-flash-lite",
-        "gemini-3.8-flash",
-        "gemini-3.5-flash-lite",
-        "gemini-3.8-flash",
+      const attempts = [
+        { model: "gemini-3.5-flash-lite", waitMs: 2000 },
+        { model: "gemini-3.8-flash", waitMs: 4000 },
+        { model: "gemini-3.5-flash-lite", waitMs: 6000 },
+        { model: "gemini-3.8-flash", waitMs: 8000 },
+        { model: "gemini-3.8-pro", waitMs: 10000 },
+        { model: "gemini-3.5-flash-lite", waitMs: 0 },
       ];
 
-      for (const model of models) {
+      for (const { model, waitMs } of attempts) {
         try {
           const response = await ai.models.generateContent({
             model,
             contents: fullContents,
             config: {
-              abortSignal: AbortSignal.timeout(120_000),
+              maxOutputTokens: 4096,
+              abortSignal: AbortSignal.timeout(90_000),
             },
           });
 
@@ -53,12 +59,14 @@ export const generateCodeReply = internalAction({
         } catch (err: unknown) {
           lastError = err instanceof Error ? err.message : String(err);
           console.error(`Model ${model} failed:`, lastError);
-          await new Promise((r) => setTimeout(r, 3000));
+          if (waitMs > 0) {
+            await new Promise((r) => setTimeout(r, waitMs));
+          }
         }
       }
 
       if (!reply) {
-        reply = `⚠️ Gemini is temporarily overloaded (${lastError}). Please send your prompt again.`;
+        reply = `⚠️ Google's Gemini servers are currently busy (${lastError}). Please click Send again in a few seconds.`;
       }
 
       await ctx.runMutation(internal.messages.saveAssistantMessage, {
