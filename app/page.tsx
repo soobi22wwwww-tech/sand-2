@@ -6,7 +6,7 @@ import { SignInButton, UserButton, useUser } from "@clerk/nextjs";
 
 type View = "landing" | "signin" | "chat" | "upgrade";
 type Product = { id: string; name: string; price?: string };
-type Message = { _id?: string; role: "user" | "assistant"; content: string };
+type Message = { _id?: string; role: "user" | "assistant"; content: string; createdAt?: number};
 
 const VIEWS: View[] = ["landing", "signin", "chat", "upgrade"];
 

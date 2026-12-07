@@ -28,20 +28,32 @@ export const generateCodeReply = internalAction({
 
       let reply = "";
       let lastError = "";
-      const models = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"];
+
+      // Use valid Gemini model names
+      const models = [
+        "gemini-2.5-flash",
+        "gemini-2.5-pro",
+        "gemini-2.0-flash",
+      ];
 
       for (const model of models) {
         try {
           const response = await ai.models.generateContent({
             model,
             contents: fullContents,
+            config: {
+              // Fail fast after 45 seconds so it moves to the next fallback model
+              abortSignal: AbortSignal.timeout(45_000),
+            },
           });
+
           if (response.text) {
             reply = response.text;
             break;
           }
         } catch (err: unknown) {
           lastError = err instanceof Error ? err.message : String(err);
+          console.error(`Model ${model} failed:`, lastError);
         }
       }
 
