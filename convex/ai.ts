@@ -29,11 +29,11 @@ export const generateCodeReply = internalAction({
       let reply = "";
       let lastError = "";
 
-      // Use valid Gemini model names
       const models = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.0-flash",
         "gemini-2.5-flash",
-        "gemini-2.5-pro",
-        "gemini-2.0-flash",
+        "gemini-3.5-flash-lite",
       ];
 
       for (const model of models) {
@@ -42,7 +42,6 @@ export const generateCodeReply = internalAction({
             model,
             contents: fullContents,
             config: {
-              // Fail fast after 45 seconds so it moves to the next fallback model
               abortSignal: AbortSignal.timeout(45_000),
             },
           });
@@ -54,6 +53,7 @@ export const generateCodeReply = internalAction({
         } catch (err: unknown) {
           lastError = err instanceof Error ? err.message : String(err);
           console.error(`Model ${model} failed:`, lastError);
+          await new Promise((r) => setTimeout(r, 2000));
         }
       }
 
