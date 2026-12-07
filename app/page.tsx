@@ -283,7 +283,7 @@ export default function StudioPage() {
         <section className="min-h-screen flex items-center justify-center px-6">
           <div className="max-w-md w-full border border-zinc-800 p-8 rounded-2xl bg-zinc-900/80 backdrop-blur-2xl shadow-2xl">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center text-white font-bold shadow-lg shadow-blue-500/40">
+              <div className="w-10 h-10 rounded-xl bg-linear-to-br from-blue-500 to-emerald-500 flex items-center justify-center text-white font-bold shadow-lg shadow-blue-500/40">
                 G
               </div>
               <h2 className="text-2xl font-bold text-white">Sign in to Gemini Studio</h2>
