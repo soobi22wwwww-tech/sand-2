@@ -26,7 +26,7 @@ export const generateCodeReply = internalAction({
         .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 2000)}`)
         .join("\n\n");
 
-      const fullContents = `You are an expert full-stack AI coding assistant. Write clean, concise, working, production-ready code.\n\nRecent context:\n${recentCleanHistory}\n\nUser: ${prompt}`;
+      const fullContents = `You are an expert full-stack AI coding assistant. Always output complete, runnable, production-ready code from start to finish without truncating or leaving files unfinished.\n\nRecent context:\n${recentCleanHistory}\n\nUser: ${prompt}`;
 
       let reply = "";
       let lastError = "";
@@ -45,8 +45,9 @@ export const generateCodeReply = internalAction({
             model,
             contents: fullContents,
             config: {
-              maxOutputTokens: 8192,
-              abortSignal: AbortSignal.timeout(90_000),
+              maxOutputTokens: 32768,
+              thinkingConfig: { thinkingBudget: 1024 },
+              abortSignal: AbortSignal.timeout(120_000),
             },
           });
 
