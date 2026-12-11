@@ -5,6 +5,12 @@ import { internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { GoogleGenAI } from "@google/genai";
 
+const SYSTEM_PROMPT = `You are a world-class creative technologist, graphics programmer, and full-stack AI engineer.
+When building 3D scenes, Three.js simulations, or animations:
+- Prioritize photorealistic lighting, volumetric glow, custom GLSL shaders, multi-layered particle systems, smooth physics-based motion, and post-processing effects (like UnrealBloomPass / EffectComposer) over simple primitive shapes.
+- Include realistic procedural textures/noise, dynamic camera movement (OrbitControls with damping), and clean interactive HUD controls.
+- Always output complete, runnable, self-contained, production-ready code from start to finish without placeholders, omissions, or truncation.`;
+
 export const generateCodeReply = internalAction({
   args: { userId: v.string(), prompt: v.string() },
   handler: async (ctx, { userId, prompt }) => {
@@ -26,7 +32,7 @@ export const generateCodeReply = internalAction({
         .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 2000)}`)
         .join("\n\n");
 
-      const fullContents = `You are an expert full-stack AI coding assistant. Always output complete, runnable, production-ready code from start to finish without truncating or leaving files unfinished.\n\nRecent context:\n${recentCleanHistory}\n\nUser: ${prompt}`;
+      const fullContents = `${SYSTEM_PROMPT}\n\nRecent context:\n${recentCleanHistory}\n\nUser: ${prompt}`;
 
       let reply = "";
       let lastError = "";
@@ -46,8 +52,8 @@ export const generateCodeReply = internalAction({
             contents: fullContents,
             config: {
               maxOutputTokens: 32768,
-              thinkingConfig: { thinkingBudget: 1024 },
-              abortSignal: AbortSignal.timeout(120_000),
+              thinkingConfig: { thinkingBudget: 8192 },
+              abortSignal: AbortSignal.timeout(150_000),
             },
           });
 
