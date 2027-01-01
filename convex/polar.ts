@@ -47,7 +47,51 @@ export const saveSubscriptionFromPolar = mutation({
     status: v.optional(v.string()),
     currentPeriodEnd: v.optional(v.string()),
   },
-  handler: async (_ctx, _args) => {
+  handler: async (ctx, args) => {
+    const userId =
+      args.userId ||
+      args.sub?.metadata?.userId ||
+      args.sub?.customer?.metadata?.userId;
+
+    if (!userId || typeof userId !== "string") return null;
+
+    const orderId = String(args.sub?.id ?? args.subscriptionId ?? "");
+    const isPaidEvent =
+      args.sub?.paid === true ||
+      args.sub?.status === "paid" ||
+      args.sub?.status === "active" ||
+      args.status === "paid" ||
+      args.status === "active";
+
+    if (!isPaidEvent) return null;
+
+    const existing = await ctx.db
+      .query("proPasses")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+
+    // Prevent duplicate webhook redeliveries from adding extra months
+    if (existing && orderId && existing.lastOrderId === orderId) {
+      return null;
+    }
+
+    const baseTime =
+      existing && existing.expiresAt > Date.now() ? existing.expiresAt : Date.now();
+    const newExpiresAt = baseTime + THIRTY_DAYS_MS;
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        expiresAt: newExpiresAt,
+        lastOrderId: orderId || existing.lastOrderId,
+      });
+    } else {
+      await ctx.db.insert("proPasses", {
+        userId,
+        expiresAt: newExpiresAt,
+        lastOrderId: orderId || undefined,
+      });
+    }
+
     return null;
   },
 });
@@ -60,30 +104,20 @@ export const getSubscriptionStatus = query({
       return { isPro: false, expiresAt: null, status: "unauthenticated" };
     }
 
-    const sub = await polar.getCurrentSubscription(ctx, {
-      userId: identity.subject,
-    });
+    const pass = await ctx.db
+      .query("proPasses")
+      .withIndex("by_user", (q) => q.eq("userId", identity.subject))
+      .first();
 
-    if (!sub) {
+    if (!pass) {
       return { isPro: false, expiresAt: null, status: "none" };
     }
 
-    const periodEnd = sub.currentPeriodEnd
-      ? new Date(sub.currentPeriodEnd).getTime()
-      : sub.currentPeriodStart
-      ? new Date(sub.currentPeriodStart).getTime() + THIRTY_DAYS_MS
-      : sub.createdAt
-      ? new Date(sub.createdAt).getTime() + THIRTY_DAYS_MS
-      : Date.now() + THIRTY_DAYS_MS;
-
-    const isActiveStatus = sub.status === "active" || sub.status === "trialing";
-    const isExpired =
-      !isActiveStatus || (Boolean(sub.cancelAtPeriodEnd) && periodEnd <= Date.now());
-
+    const isPro = pass.expiresAt > Date.now();
     return {
-      isPro: !isExpired,
-      expiresAt: periodEnd,
-      status: isExpired ? "expired" : sub.status,
+      isPro,
+      expiresAt: pass.expiresAt,
+      status: isPro ? "active" : "expired",
     };
   },
 });

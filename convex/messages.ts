@@ -1,9 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { polar } from "./polar";
 
-const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const PAID_AGENTS = new Set(["gemini-pro", "mistral-codestral"]);
 
 export const listMessages = query({
@@ -44,31 +42,14 @@ export const enqueuePrompt = mutation({
     const requestedAgent = agent || "openrouter-auto";
 
     if (PAID_AGENTS.has(requestedAgent)) {
-      const sub = await polar.getCurrentSubscription(ctx, {
-        userId: identity.subject,
-      });
+      const pass = await ctx.db
+        .query("proPasses")
+        .withIndex("by_user", (q) => q.eq("userId", identity.subject))
+        .first();
 
-      if (!sub) {
+      if (!pass || pass.expiresAt <= Date.now()) {
         throw new Error(
-          "Pro plan required to use Gemini 3.8 Pro and Mistral Codestral."
-        );
-      }
-
-      const periodEnd = sub.currentPeriodEnd
-        ? new Date(sub.currentPeriodEnd).getTime()
-        : sub.currentPeriodStart
-        ? new Date(sub.currentPeriodStart).getTime() + THIRTY_DAYS_MS
-        : sub.createdAt
-        ? new Date(sub.createdAt).getTime() + THIRTY_DAYS_MS
-        : Date.now() + THIRTY_DAYS_MS;
-
-      const isActiveStatus = sub.status === "active" || sub.status === "trialing";
-      const isExpired =
-        !isActiveStatus || (Boolean(sub.cancelAtPeriodEnd) && periodEnd <= Date.now());
-
-      if (isExpired) {
-        throw new Error(
-          "Your Pro subscription has ended. Upgrade to Pro to unlock Gemini 3.8 Pro and Mistral Codestral."
+          "Your 30-day Pro pass has ended. Upgrade to Pro to unlock Gemini 3.8 Pro and Mistral Codestral."
         );
       }
     }
