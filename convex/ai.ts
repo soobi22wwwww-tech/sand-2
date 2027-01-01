@@ -42,7 +42,7 @@ async function callOpenRouter(modelId: string, prompt: string): Promise<string> 
       ],
       max_tokens: 8192,
     }),
-    signal: AbortSignal.timeout(150_000),
+    signal: AbortSignal.timeout(90_000),
   });
 
   const data = await res.json();
@@ -80,24 +80,23 @@ export const generateCodeReply = internalAction({
       const pipelines: Record<string, Step[]> = {
         "opencode-qwen": [
           { provider: "openrouter", model: "qwen/qwen-2.5-coder-32b-instruct:free" },
-          { provider: "openrouter", model: "meta-llama/llama-3.3-70b-instruct:free" },
+          { provider: "openrouter", model: "openrouter/free" },
           { provider: "gemini", model: "gemini-3.8-flash" },
         ],
         "opencode-llama": [
           { provider: "openrouter", model: "meta-llama/llama-3.3-70b-instruct:free" },
-          { provider: "openrouter", model: "qwen/qwen-2.5-coder-32b-instruct:free" },
+          { provider: "openrouter", model: "openrouter/free" },
           { provider: "gemini", model: "gemini-3.8-flash" },
         ],
         "opencode-deepseek": [
           { provider: "openrouter", model: "deepseek/deepseek-r1:free" },
-          { provider: "openrouter", model: "qwen/qwen-2.5-coder-32b-instruct:free" },
+          { provider: "openrouter", model: "openrouter/free" },
           { provider: "gemini", model: "gemini-3.8-flash" },
         ],
         "gemini-pro": [
           { provider: "gemini", model: "gemini-3.8-flash" },
           { provider: "gemini", model: "gemini-3.6-flash" },
-          { provider: "openrouter", model: "qwen/qwen-2.5-coder-32b-instruct:free" },
-          { provider: "openrouter", model: "meta-llama/llama-3.3-70b-instruct:free" },
+          { provider: "openrouter", model: "openrouter/free" },
         ],
       };
 
@@ -116,8 +115,8 @@ export const generateCodeReply = internalAction({
               contents: `${SYSTEM_PROMPT}\n\n${fullContents}`,
               config: {
                 maxOutputTokens: 32768,
-                thinkingConfig: { thinkingBudget: 8192 },
-                abortSignal: AbortSignal.timeout(150_000),
+                thinkingConfig: { thinkingBudget: 2048 },
+                abortSignal: AbortSignal.timeout(90_000),
               },
             });
             reply = response.text || "";
@@ -127,7 +126,7 @@ export const generateCodeReply = internalAction({
         } catch (err: unknown) {
           lastError = err instanceof Error ? err.message : String(err);
           console.error(`${step.provider}/${step.model} failed:`, lastError);
-          await new Promise((r) => setTimeout(r, 1200));
+          await new Promise((r) => setTimeout(r, 1000));
         }
       }
 
