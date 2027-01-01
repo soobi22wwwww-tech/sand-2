@@ -72,7 +72,7 @@ export function HeroPreview() {
             <span className="ml-2 text-xs font-mono text-slate-400">live-agent-preview.tsx</span>
           </div>
           <span
-            className={`px-3 py-1 rounded-full text-[11px] font-bold text-slate-950 bg-gradient-to-r ${current.badgeColor} shadow-md`}
+            className={`px-3 py-1 rounded-full text-[11px] font-bold text-slate-950 bg-linear-to-r ${current.badgeColor} shadow-md`}
           >
             ⚡ {current.agent}
           </span>
