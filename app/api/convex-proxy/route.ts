@@ -48,12 +48,13 @@ export async function POST(req: Request) {
 
     if (body.action === "checkout") {
       const origin = new URL(req.url).origin;
-      const url = await client.action(api.polar.generateCheckoutLink, {
+      const checkout = await client.action(api.polar.generateCheckoutLink, {
         productIds: [body.productId],
         origin,
         successUrl: `${origin}/?view=chat`,
       });
-      return NextResponse.json({ url });
+      const checkoutUrl = typeof checkout === "string" ? checkout : checkout?.url;
+      return NextResponse.json({ url: checkoutUrl });
     }
 
     if (!body.prompt || typeof body.prompt !== "string") {
@@ -62,7 +63,7 @@ export async function POST(req: Request) {
 
     await client.mutation(api.messages.enqueuePrompt, {
       prompt: body.prompt,
-      agent: typeof body.agent === "string" ? body.agent : "opencode-qwen",
+      agent: typeof body.agent === "string" ? body.agent : "gemini-pro",
     });
 
     return NextResponse.json({ ok: true });
