@@ -261,7 +261,7 @@ export default function StudioPage() {
               <div className="w-9 h-9 rounded-xl bg-linear-to-br from-cyan-400 via-fuchsia-500 to-amber-400 flex items-center justify-center text-slate-950 text-base font-black shadow-lg shadow-cyan-400/30">
                 N
               </div>
-              Nexa<span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-400">Studio</span>
+              Nexa<span className="text-transparent bg-clip-text bg-linear-to-r from-cyan-400 to-fuchsia-400">Studio</span>
             </button>
             <div className="hidden md:flex gap-2">{VIEWS.map(navLink)}</div>
             <div className="flex items-center gap-3">{isLoaded ? authControls : null}</div>
