@@ -530,7 +530,7 @@ export default function StudioPage() {
                   <button
                     type="submit"
                     disabled={sending || Boolean(isWaitingForReply) || !prompt.trim()}
-                    className="rounded-2xl bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-amber-400 px-7 py-3.5 font-extrabold text-slate-950 shadow-lg shadow-cyan-400/25 hover:opacity-95 disabled:opacity-50 transition-all"
+                    className="rounded-2xl bg-linear-to-r from-cyan-400 via-fuchsia-500 to-amber-400 px-7 py-3.5 font-extrabold text-slate-950 shadow-lg shadow-cyan-400/25 hover:opacity-95 disabled:opacity-50 transition-all"
                   >
                     {sending || isWaitingForReply ? "Generating..." : "Send"}
                   </button>
