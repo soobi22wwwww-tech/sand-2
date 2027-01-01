@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { polar } from "./polar";
 
 const PAID_AGENTS = new Set(["gemini-pro", "mistral-codestral"]);
 
@@ -42,14 +43,17 @@ export const enqueuePrompt = mutation({
     const requestedAgent = agent || "openrouter-auto";
 
     if (PAID_AGENTS.has(requestedAgent)) {
-      const pass = await ctx.db
-        .query("proPasses")
-        .withIndex("by_user", (q) => q.eq("userId", identity.subject))
-        .first();
+      const sub = await polar.getCurrentSubscription(ctx, {
+        userId: identity.subject,
+      });
 
-      if (!pass || pass.expiresAt <= Date.now()) {
+      const isPro = Boolean(
+        sub && (sub.status === "active" || sub.status === "trialing")
+      );
+
+      if (!isPro) {
         throw new Error(
-          "Your 30-day Pro pass has ended. Upgrade to Pro to unlock Gemini 3.8 Pro and Mistral Codestral."
+          "An active Pro subscription is required to use Gemini 3.8 Pro and Mistral Codestral."
         );
       }
     }
