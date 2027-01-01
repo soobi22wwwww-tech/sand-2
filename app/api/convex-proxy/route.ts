@@ -3,60 +3,69 @@ import { auth } from "@clerk/nextjs/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
 
+const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL!;
+
+async function getAuthedConvex() {
+  const { userId, getToken } = await auth();
+  if (!userId) return null;
+  const token = await getToken({ template: "convex" });
+  if (!token) return null;
+  const client = new ConvexHttpClient(convexUrl);
+  client.setAuth(token);
+  return client;
+}
+
 export async function GET() {
   try {
-    const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL!;
-    const client = new ConvexHttpClient(convexUrl);
+    const client = await getAuthedConvex();
+    const publicClient = new ConvexHttpClient(convexUrl);
+    const products = await publicClient.query(api.polar.listAllProducts, {});
 
-    const { getToken } = await auth();
-    const token = await getToken({ template: "convex" });
-    if (token) {
-      client.setAuth(token);
+    if (!client) {
+      return NextResponse.json({ products, sub: null, messages: [] });
     }
 
-    const [products, sub, messages] = await Promise.all([
-      client.query(api.polar.listAllProducts),
-      token ? client.query(api.polar.getSubscriptionStatus) : Promise.resolve({ isPro: false }),
-      token ? client.query(api.messages.listMessages) : Promise.resolve([]),
+    const [sub, messages] = await Promise.all([
+      client.query(api.polar.getSubscriptionStatus, {}),
+      client.query(api.messages.listMessages, {}),
     ]);
 
     return NextResponse.json({ products, sub, messages });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to load Convex data";
+    const message = err instanceof Error ? err.message : "Failed to load data";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL!;
-    const client = new ConvexHttpClient(convexUrl);
-
-    const { getToken } = await auth();
-    const token = await getToken({ template: "convex" });
-    if (!token) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const client = await getAuthedConvex();
+    if (!client) {
+      return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
     }
-    client.setAuth(token);
+
+    const body = await req.json();
 
     if (body.action === "checkout") {
       const origin = new URL(req.url).origin;
-      const result = await client.action(api.polar.generateCheckoutLink, {
+      const url = await client.action(api.polar.generateCheckoutLink, {
         productIds: [body.productId],
         origin,
-        successUrl: `${origin}/?checkout=success`,
+        successUrl: `${origin}/?view=chat`,
       });
-      return NextResponse.json({ url: result.url });
+      return NextResponse.json({ url });
     }
 
-    const sub = await client.query(api.polar.getSubscriptionStatus);
-    if (!sub?.isPro) {
-      return NextResponse.json({ error: "Pro subscription required." }, { status: 403 });
+    if (!body.prompt || typeof body.prompt !== "string") {
+      return NextResponse.json({ error: "Prompt is required." }, { status: 400 });
     }
 
-    await client.mutation(api.messages.enqueuePrompt, { content: body.prompt });
-    return NextResponse.json({ queued: true });
+    await client.mutation(api.messages.enqueuePrompt, {
+      prompt: body.prompt,
+      agent: typeof body.agent === "string" ? body.agent : "opencode-qwen",
+    });
+
+    return NextResponse.json({ ok: true });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Request failed";
     return NextResponse.json({ error: message }, { status: 500 });
