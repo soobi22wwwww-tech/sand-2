@@ -17,9 +17,9 @@ type Message = {
 const VIEWS: View[] = ["landing", "signin", "chat", "upgrade"];
 
 const AGENTS = [
-  { id: "gemini-pro", label: "✨ Google • Gemini 3.8 Pro (Top Quality)" },
-  { id: "openrouter-auto", label: "🚀 OpenRouter • Smart Free Coder" },
-  { id: "mistral-codestral", label: "⚡ Mistral • Codestral (Free Key)" },
+  { id: "openrouter-auto", label: "🚀 OpenRouter • Smart Free Coder", proOnly: false },
+  { id: "gemini-pro", label: "✨ Google • Gemini 3.8 Pro", proOnly: true },
+  { id: "mistral-codestral", label: "⚡ Mistral • Codestral", proOnly: true },
 ];
 
 function MessageContent({ content }: { content: string }) {
@@ -94,9 +94,10 @@ export default function StudioPage() {
   const { isSignedIn, isLoaded, user } = useUser();
   const [view, setView] = useState<View>("landing");
   const [products, setProducts] = useState<Array<Product> | null>(null);
-  const [isPro, setIsPro] = useState<boolean | null>(null);
+  const [isPro, setIsPro] = useState<boolean>(false);
+  const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [messages, setMessages] = useState<Array<Message>>(new Array());
-  const [agent, setAgent] = useState<string>("gemini-pro");
+  const [agent, setAgent] = useState<string>("openrouter-auto");
   const [prompt, setPrompt] = useState("");
   const [sending, setSending] = useState(false);
   const [checkingOut, setCheckingOut] = useState(false);
@@ -125,15 +126,30 @@ export default function StudioPage() {
       const data = await res.json();
       if (data.error) return setError(data.error);
       setProducts(data.products ?? new Array());
-      setIsPro(
-        Boolean(
-          data.sub?.isPro ||
-            data.sub?.isSubscribed ||
-            data.sub?.hasSubscription ||
-            data.sub?.status === "active" ||
-            data.sub?.status === "trialing"
-        )
-      );
+
+      const sub = data.sub;
+      const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+      const periodEnd = sub?.expiresAt
+        ? Number(sub.expiresAt)
+        : sub?.currentPeriodEnd
+        ? new Date(sub.currentPeriodEnd).getTime()
+        : sub?.currentPeriodStart
+        ? new Date(sub.currentPeriodStart).getTime() + THIRTY_DAYS_MS
+        : sub?._creationTime
+        ? sub._creationTime + THIRTY_DAYS_MS
+        : 0;
+
+      const activePro = Boolean(sub?.isPro && periodEnd > Date.now());
+      setIsPro(activePro);
+      setExpiresAt(periodEnd > 0 ? periodEnd : null);
+
+      // Automatically switch back to free agent if 30-day Pro plan expired
+      if (!activePro) {
+        setAgent((curr) => (curr === "openrouter-auto" ? curr : "openrouter-auto"));
+      } else {
+        setAgent((curr) => (curr === "openrouter-auto" ? "gemini-pro" : curr));
+      }
+
       setMessages(data.messages ?? new Array());
       setError(null);
     } catch {
@@ -145,13 +161,29 @@ export default function StudioPage() {
     if (isLoaded) loadData();
   }, [isLoaded, isSignedIn, loadData]);
 
+  // Auto-turn off PRO badge the instant 30 days expires even while tab is open
+  useEffect(() => {
+    if (!isPro || !expiresAt) return;
+    const msLeft = expiresAt - Date.now();
+    if (msLeft <= 0) {
+      setIsPro(false);
+      setAgent("openrouter-auto");
+      return;
+    }
+    const timer = setTimeout(() => {
+      setIsPro(false);
+      setAgent("openrouter-auto");
+    }, Math.min(msLeft, 2_147_483_647));
+    return () => clearTimeout(timer);
+  }, [isPro, expiresAt]);
+
   const lastMessage = messages[messages.length - 1];
   const isStale = lastMessage?.createdAt
     ? Date.now() - lastMessage.createdAt > 600_000
     : false;
 
   const isWaitingForReply = Boolean(
-    isPro && lastMessage?.role === "user" && !isStale
+    lastMessage?.role === "user" && !isStale
   );
 
   useEffect(() => {
@@ -166,6 +198,17 @@ export default function StudioPage() {
     const timer = setInterval(loadData, 2000);
     return () => clearInterval(timer);
   }, [isWaitingForReply, loadData]);
+
+  const handleAgentChange = (nextAgent: string) => {
+    const selected = AGENTS.find((a) => a.id === nextAgent);
+    if (selected?.proOnly && !isPro) {
+      setError("Gemini 3.8 Pro and Mistral Codestral require an active 30-day Pro plan.");
+      navigate("upgrade");
+      return;
+    }
+    setError(null);
+    setAgent(nextAgent);
+  };
 
   const handleCheckout = async (productId: string) => {
     setCheckingOut(true);
@@ -192,6 +235,13 @@ export default function StudioPage() {
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!prompt.trim() || sending || isWaitingForReply) return;
+
+    const selected = AGENTS.find((a) => a.id === agent);
+    if (selected?.proOnly && !isPro) {
+      setError("Your 30-day Pro plan has ended. Upgrade to unlock Gemini 3.8 Pro & Mistral Codestral.");
+      return;
+    }
+
     const text = prompt.trim();
     setPrompt("");
     setSending(true);
@@ -218,6 +268,10 @@ export default function StudioPage() {
   };
 
   const proProduct = products?.at(0);
+  const daysLeft =
+    isPro && expiresAt
+      ? Math.max(1, Math.ceil((expiresAt - Date.now()) / (1000 * 60 * 60 * 24)))
+      : 0;
 
   const navLink = (v: View) => (
     <button
@@ -245,7 +299,7 @@ export default function StudioPage() {
         <div className="flex items-center gap-2.5 text-sm text-slate-200">
           {isPro && (
             <span className="rounded-full bg-emerald-400/20 border border-emerald-400/40 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
-              PRO
+              PRO • {daysLeft}d left
             </span>
           )}
           <span className="truncate max-w-32 font-medium">
@@ -299,8 +353,8 @@ export default function StudioPage() {
             </h1>
 
             <p className="text-lg text-slate-300 max-w-xl leading-relaxed">
-              Switch instantly between Gemini 3.8 Pro, OpenRouter Smart Free Coder, and Mistral
-              Codestral to build photorealistic 3D simulations and full-stack apps.
+              Start free with OpenRouter Smart Coder, or unlock Gemini 3.8 Pro and Mistral
+              Codestral with a 30-day Pro pass for photorealistic 3D simulations and full-stack apps.
             </p>
 
             <div className="flex flex-wrap gap-4 pt-2">
@@ -333,7 +387,7 @@ export default function StudioPage() {
           <div className="max-w-md w-full border border-white/15 p-8 rounded-3xl bg-slate-900/85 backdrop-blur-2xl shadow-2xl">
             <h2 className="text-2xl font-extrabold text-white mb-3">Sign in to NexaStudio</h2>
             <p className="text-slate-300 mb-8">
-              Access Gemini, OpenRouter, and Mistral agents with saved chat history.
+              Access free and Pro AI coding agents with saved chat history.
             </p>
             {!isSignedIn ? (
               <SignInButton mode="modal">
@@ -351,10 +405,10 @@ export default function StudioPage() {
                 </div>
                 <UserButton />
                 <button
-                  onClick={() => navigate(isPro ? "chat" : "upgrade")}
+                  onClick={() => navigate("chat")}
                   className="w-full rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 font-extrabold text-slate-950 shadow-xl transition-all"
                 >
-                  {isPro ? "Go to AI Chat" : "Upgrade to Pro"}
+                  Go to AI Chat
                 </button>
               </div>
             )}
@@ -370,12 +424,12 @@ export default function StudioPage() {
               {isPro ? "✓" : "⚡"}
             </div>
             <h2 className="text-2xl font-extrabold text-white mb-3">
-              {isPro ? "Pro Plan Active" : "Upgrade to Pro"}
+              {isPro ? `Pro Plan Active (${daysLeft} days left)` : "Unlock Pro Agents (30 Days)"}
             </h2>
             <p className="text-slate-300 mb-6">
               {isPro
-                ? "Your subscription is active. Jump straight into the AI coding studio."
-                : "Unlock unlimited multi-agent code generation across Gemini, OpenRouter, and Mistral."}
+                ? "Gemini 3.8 Pro and Mistral Codestral are unlocked for your current 30-day period."
+                : "Get 30 days of access to Google Gemini 3.8 Pro and Mistral Codestral. Automatically reverts to the free tier when the month ends."}
             </p>
             {error && <p className="text-sm text-rose-400 mb-6">{error}</p>}
             {isPro ? (
@@ -393,7 +447,7 @@ export default function StudioPage() {
                 onClick={() => handleCheckout(proProduct.id)}
                 className="w-full rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 font-extrabold text-slate-950 shadow-xl hover:opacity-95 disabled:opacity-60 transition-all"
               >
-                {checkingOut ? "Opening Checkout..." : `Get ${proProduct.name} - Pro`}
+                {checkingOut ? "Opening Checkout..." : `Get ${proProduct.name} (30 Days)`}
               </button>
             ) : (
               <p className="text-sm text-amber-300 mb-6">No Polar products found.</p>
@@ -409,7 +463,9 @@ export default function StudioPage() {
             <div className="flex flex-col items-center justify-center my-auto px-6 py-20 text-center">
               <div className="rounded-3xl border border-white/15 bg-slate-900/85 p-10 shadow-2xl max-w-md w-full">
                 <h2 className="text-2xl font-extrabold text-white mb-2">Sign in to Chat</h2>
-                <p className="text-slate-300 mb-6">Start building with Gemini, OpenRouter & Mistral.</p>
+                <p className="text-slate-300 mb-6">
+                  Use OpenRouter Free Coder or unlock Gemini 3.8 Pro & Mistral Codestral.
+                </p>
                 <button
                   onClick={() => navigate("signin")}
                   className="rounded-2xl bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-8 py-3 font-extrabold text-slate-950"
@@ -418,40 +474,33 @@ export default function StudioPage() {
                 </button>
               </div>
             </div>
-          ) : !isPro ? (
-            <div className="flex flex-col items-center justify-center my-auto px-6 py-20 text-center">
-              <div className="rounded-3xl border border-white/15 bg-slate-900/85 p-10 shadow-2xl max-w-md w-full">
-                <h2 className="text-2xl font-extrabold text-white mb-2">Upgrade to Pro</h2>
-                <p className="text-slate-300 mb-6">Unlock multi-agent code generation.</p>
-                {proProduct && (
-                  <button
-                    disabled={checkingOut}
-                    onClick={() => handleCheckout(proProduct.id)}
-                    className="w-full rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 font-extrabold text-slate-950"
-                  >
-                    {checkingOut ? "Opening Checkout..." : `Upgrade to ${proProduct.name}`}
-                  </button>
-                )}
-              </div>
-            </div>
           ) : (
             <div className="flex-1 flex flex-col max-w-5xl w-full mx-auto">
               <header className="border-b border-white/10 bg-[#070B19]/85 backdrop-blur-xl sticky top-16 z-20 px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
                   <h2 className="font-bold text-white">Multi-Agent Workspace</h2>
+                  {!isPro && (
+                    <button
+                      type="button"
+                      onClick={() => navigate("upgrade")}
+                      className="rounded-lg bg-amber-400/20 border border-amber-400/40 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-400/30"
+                    >
+                      Unlock Pro Agents ⚡
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2">
                   <select
                     value={agent}
-                    onChange={(e) => setAgent(e.target.value)}
+                    onChange={(e) => handleAgentChange(e.target.value)}
                     disabled={sending || Boolean(isWaitingForReply)}
                     className="rounded-xl border border-cyan-400/40 bg-slate-900 px-3.5 py-2 text-xs font-bold text-cyan-200 focus:outline-none focus:ring-2 focus:ring-cyan-400"
                   >
                     {AGENTS.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.label}
+                        {a.proOnly && !isPro ? `${a.label} (🔒 PRO)` : a.label}
                       </option>
                     ))}
                   </select>
@@ -480,7 +529,9 @@ export default function StudioPage() {
                 {messages.length === 0 ? (
                   <div className="flex flex-col items-center justify-center pt-20 text-center">
                     <p className="text-slate-300 text-sm">
-                      Pick Gemini, OpenRouter, or Mistral above and ask me to build anything!
+                      {isPro
+                        ? "All Pro agents unlocked! Pick Gemini 3.8 Pro, Mistral Codestral, or OpenRouter above."
+                        : "You are on the Free tier (OpenRouter Smart Coder). Upgrade to Pro to unlock Gemini 3.8 Pro & Mistral Codestral!"}
                     </p>
                   </div>
                 ) : (
@@ -523,14 +574,18 @@ export default function StudioPage() {
                     type="text"
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
-                    placeholder="Ask Gemini, OpenRouter, or Mistral to build or debug code..."
+                    placeholder={
+                      isPro
+                        ? "Ask Gemini 3.8 Pro, Mistral Codestral, or OpenRouter to build code..."
+                        : "Ask OpenRouter Free Coder (or Upgrade to unlock Gemini 3.8 Pro & Mistral)..."
+                    }
                     className="flex-1 rounded-2xl border border-white/20 bg-slate-900/90 px-4 py-3.5 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-400 disabled:opacity-50"
                     disabled={sending || Boolean(isWaitingForReply)}
                   />
                   <button
                     type="submit"
                     disabled={sending || Boolean(isWaitingForReply) || !prompt.trim()}
-                    className="rounded-2xl bg-linear-to-r from-cyan-400 via-fuchsia-500 to-amber-400 px-7 py-3.5 font-extrabold text-slate-950 shadow-lg shadow-cyan-400/25 hover:opacity-95 disabled:opacity-50 transition-all"
+                    className="rounded-2xl bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-amber-400 px-7 py-3.5 font-extrabold text-slate-950 shadow-lg shadow-cyan-400/25 hover:opacity-95 disabled:opacity-50 transition-all"
                   >
                     {sending || isWaitingForReply ? "Generating..." : "Send"}
                   </button>

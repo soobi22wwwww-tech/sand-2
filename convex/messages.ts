@@ -1,6 +1,10 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { polar } from "./polar";
+
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+const PAID_AGENTS = new Set(["gemini-pro", "mistral-codestral"]);
 
 export const listMessages = query({
   args: {},
@@ -37,6 +41,32 @@ export const enqueuePrompt = mutation({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Unauthenticated");
 
+    const requestedAgent = agent || "openrouter-auto";
+
+    if (PAID_AGENTS.has(requestedAgent)) {
+      const sub = await polar.getCurrentSubscription(ctx, {
+        userId: identity.subject,
+      });
+
+      const periodEnd = sub?.currentPeriodEnd
+        ? new Date(sub.currentPeriodEnd).getTime()
+        : sub?.currentPeriodStart
+        ? new Date(sub.currentPeriodStart).getTime() + THIRTY_DAYS_MS
+        : sub?.createdAt
+        ? new Date(sub.createdAt).getTime() + THIRTY_DAYS_MS
+        : 0;
+
+      const isProValid =
+        Boolean(sub && (sub.status === "active" || sub.status === "trialing")) &&
+        periodEnd > Date.now();
+
+      if (!isProValid) {
+        throw new Error(
+          "Your 30-day Pro plan has expired or is inactive. Upgrade to Pro to use Gemini 3.8 Pro and Mistral Codestral."
+        );
+      }
+    }
+
     await ctx.db.insert("messages", {
       userId: identity.subject,
       role: "user",
@@ -47,7 +77,7 @@ export const enqueuePrompt = mutation({
     await ctx.scheduler.runAfter(0, internal.ai.generateCodeReply, {
       userId: identity.subject,
       prompt,
-      agent,
+      agent: requestedAgent,
     });
   },
 });
