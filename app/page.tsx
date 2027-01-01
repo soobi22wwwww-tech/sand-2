@@ -17,10 +17,9 @@ type Message = {
 const VIEWS: View[] = ["landing", "signin", "chat", "upgrade"];
 
 const AGENTS = [
-  { id: "opencode-qwen", label: "🚀 OpenCode • Qwen 2.5 Coder 32B (Free)" },
-  { id: "opencode-llama", label: "⚡ OpenCode • Llama 3.3 70B (Free)" },
-  { id: "opencode-deepseek", label: "🧠 OpenCode • DeepSeek R1 (Free)" },
-  { id: "gemini-pro", label: "✨ Google • Gemini 3.8 Flash" },
+  { id: "gemini-pro", label: "✨ Google • Gemini 3.8 Pro (Top Quality)" },
+  { id: "openrouter-auto", label: "🚀 OpenRouter • Smart Free Coder" },
+  { id: "mistral-codestral", label: "⚡ Mistral • Codestral (Free Key)" },
 ];
 
 function MessageContent({ content }: { content: string }) {
@@ -97,7 +96,7 @@ export default function StudioPage() {
   const [products, setProducts] = useState<Array<Product> | null>(null);
   const [isPro, setIsPro] = useState<boolean | null>(null);
   const [messages, setMessages] = useState<Array<Message>>(new Array());
-  const [agent, setAgent] = useState<string>("opencode-qwen");
+  const [agent, setAgent] = useState<string>("gemini-pro");
   const [prompt, setPrompt] = useState("");
   const [sending, setSending] = useState(false);
   const [checkingOut, setCheckingOut] = useState(false);
@@ -126,7 +125,15 @@ export default function StudioPage() {
       const data = await res.json();
       if (data.error) return setError(data.error);
       setProducts(data.products ?? new Array());
-      setIsPro(Boolean(data.sub?.isPro));
+      setIsPro(
+        Boolean(
+          data.sub?.isPro ||
+            data.sub?.isSubscribed ||
+            data.sub?.hasSubscription ||
+            data.sub?.status === "active" ||
+            data.sub?.status === "trialing"
+        )
+      );
       setMessages(data.messages ?? new Array());
       setError(null);
     } catch {
@@ -230,12 +237,17 @@ export default function StudioPage() {
     <div className="flex items-center gap-3">
       {!isSignedIn ? (
         <SignInButton mode="modal">
-          <button className="rounded-xl bg-linear-to-r from-cyan-400 to-fuchsia-500 px-5 py-2 text-sm font-bold text-slate-950 hover:opacity-90 transition-all shadow-lg shadow-fuchsia-500/30">
+          <button className="rounded-xl bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-5 py-2 text-sm font-bold text-slate-950 hover:opacity-90 transition-all shadow-lg shadow-fuchsia-500/30">
             Sign In
           </button>
         </SignInButton>
       ) : (
         <div className="flex items-center gap-2.5 text-sm text-slate-200">
+          {isPro && (
+            <span className="rounded-full bg-emerald-400/20 border border-emerald-400/40 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+              PRO
+            </span>
+          )}
           <span className="truncate max-w-32 font-medium">
             {user?.primaryEmailAddress?.emailAddress ?? "You"}
           </span>
@@ -258,10 +270,10 @@ export default function StudioPage() {
               onClick={() => navigate("landing")}
               className="flex items-center gap-3 font-extrabold text-xl tracking-tight text-white"
             >
-              <div className="w-9 h-9 rounded-xl bg-linear-to-br from-cyan-400 via-fuchsia-500 to-amber-400 flex items-center justify-center text-slate-950 text-base font-black shadow-lg shadow-cyan-400/30">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 via-fuchsia-500 to-amber-400 flex items-center justify-center text-slate-950 text-base font-black shadow-lg shadow-cyan-400/30">
                 N
               </div>
-              Nexa<span className="text-transparent bg-clip-text bg-linear-to-r from-cyan-400 to-fuchsia-400">Studio</span>
+              Nexa<span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-400">Studio</span>
             </button>
             <div className="hidden md:flex gap-2">{VIEWS.map(navLink)}</div>
             <div className="flex items-center gap-3">{isLoaded ? authControls : null}</div>
@@ -269,13 +281,13 @@ export default function StudioPage() {
         </div>
       </nav>
 
-      {/* Landing with Side-by-Side Live Code Demo */}
+      {/* Landing */}
       {view === "landing" && (
         <section className="min-h-[calc(100vh-4rem)] max-w-7xl mx-auto px-6 py-12 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
           <div className="text-left space-y-7">
             <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/40 bg-cyan-400/10 px-4 py-1.5 text-xs font-bold text-cyan-300 backdrop-blur-sm">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-              Powered by OpenCode & Google Gemini
+              Powered by Google Gemini • OpenRouter • Mistral
             </div>
 
             <h1 className="text-5xl md:text-6xl font-extrabold tracking-tight leading-[1.08]">
@@ -287,8 +299,8 @@ export default function StudioPage() {
             </h1>
 
             <p className="text-lg text-slate-300 max-w-xl leading-relaxed">
-              Switch instantly between OpenCode Qwen 2.5 Coder 32B, Llama 3.3 70B, DeepSeek R1, and
-              Google Gemini to build photorealistic 3D simulations and full-stack apps.
+              Switch instantly between Gemini 3.8 Pro, OpenRouter Smart Free Coder, and Mistral
+              Codestral to build photorealistic 3D simulations and full-stack apps.
             </p>
 
             <div className="flex flex-wrap gap-4 pt-2">
@@ -321,11 +333,11 @@ export default function StudioPage() {
           <div className="max-w-md w-full border border-white/15 p-8 rounded-3xl bg-slate-900/85 backdrop-blur-2xl shadow-2xl">
             <h2 className="text-2xl font-extrabold text-white mb-3">Sign in to NexaStudio</h2>
             <p className="text-slate-300 mb-8">
-              Access OpenCode and Gemini agents with saved chat history.
+              Access Gemini, OpenRouter, and Mistral agents with saved chat history.
             </p>
             {!isSignedIn ? (
               <SignInButton mode="modal">
-                <button className="w-full rounded-2xl bg-linear-to-r from-cyan-400 to-fuchsia-500 py-4 font-extrabold text-slate-950 shadow-xl hover:opacity-95 transition-all">
+                <button className="w-full rounded-2xl bg-gradient-to-r from-cyan-400 to-fuchsia-500 py-4 font-extrabold text-slate-950 shadow-xl hover:opacity-95 transition-all">
                   Sign in with Clerk
                 </button>
               </SignInButton>
@@ -340,7 +352,7 @@ export default function StudioPage() {
                 <UserButton />
                 <button
                   onClick={() => navigate(isPro ? "chat" : "upgrade")}
-                  className="w-full rounded-2xl bg-linear-to-r from-emerald-400 to-cyan-400 py-4 font-extrabold text-slate-950 shadow-xl transition-all"
+                  className="w-full rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 font-extrabold text-slate-950 shadow-xl transition-all"
                 >
                   {isPro ? "Go to AI Chat" : "Upgrade to Pro"}
                 </button>
@@ -354,21 +366,32 @@ export default function StudioPage() {
       {view === "upgrade" && (
         <section className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-6">
           <div className="max-w-md w-full border border-white/15 p-8 rounded-3xl bg-slate-900/85 backdrop-blur-2xl shadow-2xl text-center">
-            <div className="w-16 h-16 rounded-2xl bg-linear-to-br from-amber-400 to-fuchsia-500 flex items-center justify-center mx-auto mb-6 text-slate-950 font-black text-2xl shadow-lg">
-              ★
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-400 flex items-center justify-center mx-auto mb-6 text-slate-950 font-black text-2xl shadow-lg">
+              {isPro ? "✓" : "⚡"}
             </div>
-            <h2 className="text-2xl font-extrabold text-white mb-3">Upgrade to Pro</h2>
+            <h2 className="text-2xl font-extrabold text-white mb-3">
+              {isPro ? "Pro Plan Active" : "Upgrade to Pro"}
+            </h2>
             <p className="text-slate-300 mb-6">
-              Unlock unlimited multi-agent code generation across OpenCode and Gemini.
+              {isPro
+                ? "Your subscription is active. Jump straight into the AI coding studio."
+                : "Unlock unlimited multi-agent code generation across Gemini, OpenRouter, and Mistral."}
             </p>
             {error && <p className="text-sm text-rose-400 mb-6">{error}</p>}
-            {products === null ? (
+            {isPro ? (
+              <button
+                onClick={() => navigate("chat")}
+                className="w-full rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 font-extrabold text-slate-950 shadow-xl hover:opacity-95 transition-all"
+              >
+                Open AI Studio →
+              </button>
+            ) : products === null ? (
               <p className="text-slate-300 mb-6">Loading plans...</p>
             ) : proProduct ? (
               <button
                 disabled={checkingOut}
                 onClick={() => handleCheckout(proProduct.id)}
-                className="w-full rounded-2xl bg-linear-to-r from-emerald-400 to-cyan-400 py-4 font-extrabold text-slate-950 shadow-xl hover:opacity-95 disabled:opacity-60 transition-all"
+                className="w-full rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 font-extrabold text-slate-950 shadow-xl hover:opacity-95 disabled:opacity-60 transition-all"
               >
                 {checkingOut ? "Opening Checkout..." : `Get ${proProduct.name} - Pro`}
               </button>
@@ -386,10 +409,10 @@ export default function StudioPage() {
             <div className="flex flex-col items-center justify-center my-auto px-6 py-20 text-center">
               <div className="rounded-3xl border border-white/15 bg-slate-900/85 p-10 shadow-2xl max-w-md w-full">
                 <h2 className="text-2xl font-extrabold text-white mb-2">Sign in to Chat</h2>
-                <p className="text-slate-300 mb-6">Start building with OpenCode & Gemini.</p>
+                <p className="text-slate-300 mb-6">Start building with Gemini, OpenRouter & Mistral.</p>
                 <button
                   onClick={() => navigate("signin")}
-                  className="rounded-2xl bg-linear-to-r from-cyan-400 to-fuchsia-500 px-8 py-3 font-extrabold text-slate-950"
+                  className="rounded-2xl bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-8 py-3 font-extrabold text-slate-950"
                 >
                   Go to Sign In
                 </button>
@@ -404,7 +427,7 @@ export default function StudioPage() {
                   <button
                     disabled={checkingOut}
                     onClick={() => handleCheckout(proProduct.id)}
-                    className="w-full rounded-2xl bg-linear-to-r from-emerald-400 to-cyan-400 py-4 font-extrabold text-slate-950"
+                    className="w-full rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 font-extrabold text-slate-950"
                   >
                     {checkingOut ? "Opening Checkout..." : `Upgrade to ${proProduct.name}`}
                   </button>
@@ -435,6 +458,15 @@ export default function StudioPage() {
 
                   <button
                     type="button"
+                    onClick={() => loadData()}
+                    className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+                    title="Sync latest messages"
+                  >
+                    ↻ Sync
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => scrollToBottom(true)}
                     className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
                     title="Jump to latest message"
@@ -448,7 +480,7 @@ export default function StudioPage() {
                 {messages.length === 0 ? (
                   <div className="flex flex-col items-center justify-center pt-20 text-center">
                     <p className="text-slate-300 text-sm">
-                      Pick OpenCode or Gemini above and ask me to build anything!
+                      Pick Gemini, OpenRouter, or Mistral above and ask me to build anything!
                     </p>
                   </div>
                 ) : (
@@ -457,7 +489,7 @@ export default function StudioPage() {
                       key={m._id ?? idx}
                       className={`max-w-[88%] rounded-2xl p-5 text-sm whitespace-pre-wrap shadow-xl ${
                         m.role === "user"
-                          ? "ml-auto bg-linear-to-r from-cyan-500/25 to-fuchsia-500/25 border border-cyan-400/40 text-white"
+                          ? "ml-auto bg-gradient-to-r from-cyan-500/25 to-fuchsia-500/25 border border-cyan-400/40 text-white"
                           : "mr-auto bg-slate-900/90 border border-white/15 text-slate-100"
                       }`}
                     >
@@ -491,14 +523,14 @@ export default function StudioPage() {
                     type="text"
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
-                    placeholder="Ask OpenCode or Gemini to build or debug code..."
+                    placeholder="Ask Gemini, OpenRouter, or Mistral to build or debug code..."
                     className="flex-1 rounded-2xl border border-white/20 bg-slate-900/90 px-4 py-3.5 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-400 disabled:opacity-50"
                     disabled={sending || Boolean(isWaitingForReply)}
                   />
                   <button
                     type="submit"
                     disabled={sending || Boolean(isWaitingForReply) || !prompt.trim()}
-                    className="rounded-2xl bg-linear-to-r from-cyan-400 via-fuchsia-500 to-amber-400 px-7 py-3.5 font-extrabold text-slate-950 shadow-lg shadow-cyan-400/25 hover:opacity-95 disabled:opacity-50 transition-all"
+                    className="rounded-2xl bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-amber-400 px-7 py-3.5 font-extrabold text-slate-950 shadow-lg shadow-cyan-400/25 hover:opacity-95 disabled:opacity-50 transition-all"
                   >
                     {sending || isWaitingForReply ? "Generating..." : "Send"}
                   </button>
