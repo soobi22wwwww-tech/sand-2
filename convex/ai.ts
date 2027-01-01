@@ -5,64 +5,120 @@ import { internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { GoogleGenAI } from "@google/genai";
 
-const SYSTEM_PROMPT = `You are a world-class creative technologist, graphics programmer, and full-stack AI engineer.
-When building 3D scenes, Three.js / React Three Fiber simulations, or interactive apps:
-1. WORKING UI & BUTTONS (CRITICAL):
-   - Every button, slider, and toggle MUST actually work and visibly affect the simulation or app state in real time.
-   - Store interactive controls in refs (useRef) synced with React state so useFrame() loops never suffer from stale closures.
-   - Always give HUD overlays higher z-index (z-20) and pointer-events-auto so the 3D Canvas never blocks button clicks.
-   - Never leave stubbed or empty onClick handlers.
-2. PHOTOREALISTIC 3D & ANIMATIONS:
-   - Never use plain unlit spheres or basic primitives for cosmic/energy effects.
-   - Build custom GLSL vertex/fragment shaders (ShaderMaterial) for volumetric cores, plasma turbulence, shockwaves, and Fresnel glow.
-   - Use multi-layered GPU particle systems with custom soft-glow canvas textures, THREE.AdditiveBlending, depthWrite: false, and dynamic velocity/color gradients.
-   - Include post-processing bloom (EffectComposer + UnrealBloomPass or @react-three/postprocessing Bloom) and smooth OrbitControls with damping.
-3. COMPLETE CODE:
-   - Always output complete, runnable, self-contained, production-ready code from start to finish without placeholders, omissions, or truncation.`;
+const SYSTEM_PROMPT = `You are a Principal Full-Stack Architect and Senior Graphics / Creative Technologist.
+Your code must be top-class, visually breathtaking, bug-free, and 100% production-ready.
+
+### 1. INTERACTIVE UI & WORKING CONTROLS (MANDATORY)
+- Every button, slider, dropdown, and toggle MUST visibly work in real time.
+- In React + Three.js / Canvas apps, store interactive control values in \`useRef\` synced with React state so \`useFrame\` / \`requestAnimationFrame\` loops never read stale state closures.
+- Always position HUD control panels above the canvas (\`relative z-20 pointer-events-auto\`) and keep canvas wrappers from swallowing UI clicks.
+- Never write placeholder functions, \`// TODO\`, or empty \`onClick={() => {}}\` handlers.
+
+### 2. TOP-CLASS 3D, SHADERS & ANIMATIONS
+- Never use plain unlit spheres, cubes, or flat basic materials for cosmic, fluid, fire, or energy simulations.
+- Write custom GLSL \`ShaderMaterial\` vertex and fragment shaders with simplex/fbm noise, Fresnel rim glow, volumetric depth, and smooth time-based uniforms.
+- Use multi-layered GPU particle systems (10,000+ particles via \`BufferGeometry\`) with procedural radial-gradient canvas sprites, \`THREE.AdditiveBlending\`, \`depthWrite: false\`, and physically inspired color/velocity distributions.
+- Include post-processing bloom (\`EffectComposer\` + \`UnrealBloomPass\` or \`@react-three/postprocessing\` \`Bloom\`) and smooth \`OrbitControls\` with damping.
+
+### 3. TOP-CLASS FULL-STACK ARCHITECTURE
+- When building full-stack apps (Next.js, Convex, Clerk, Tailwind, APIs), provide complete schemas, backend queries/mutations/actions with proper validation and error handling, and polished, responsive frontend components with loading and empty states.
+- Clearly label every file path above each code block (e.g., \`// app/page.tsx\`) and output every single line of code completely from start to finish.`;
 
 const OPENROUTER_API_URL = ["https://openrouter.ai", "api", "v1", "chat", "completions"].join("/");
+const MISTRAL_API_URL = ["https://mistral.ai", "v1", "chat", "completions"].join("/");
 
-async function callOpenRouter(modelId: string, prompt: string): Promise<string> {
-  const apiKey = process.env.OPENROUTER_API_KEY;
+async function streamOpenAICompatible(
+  url: string,
+  apiKey: string | undefined,
+  providerName: string,
+  modelId: string,
+  prompt: string,
+  extraHeaders?: Record<string, string>
+): Promise<string> {
   if (!apiKey) {
-    throw new Error("OPENROUTER_API_KEY is not set in Convex Environment Variables.");
+    throw new Error(`${providerName}_API_KEY is not set.`);
   }
 
-  const res = await fetch(OPENROUTER_API_URL, {
+  const res = await fetch(url, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
-      "HTTP-Referer": "https://vercel.app",
-      "X-Title": "NexaCode AI Studio",
+      ...extraHeaders,
     },
     body: JSON.stringify({
       model: modelId,
+      stream: true,
+      temperature: 0.4,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: prompt },
       ],
       max_tokens: 16384,
     }),
-    // Fail fast (40s) if free OpenRouter queue is slow so Gemini takes over immediately
-    signal: AbortSignal.timeout(40_000),
+    signal: AbortSignal.timeout(240_000),
   });
 
-  const text = await res.text();
-  let data: Record<string, unknown>;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error(`OpenRouter returned non-JSON (HTTP ${res.status})`);
+  if (!res.ok || !res.body) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`${providerName} HTTP ${res.status}: ${errText.slice(0, 200)}`);
   }
 
-  if (!res.ok) {
-    const errObj = data.error as { message?: string } | undefined;
-    throw new Error(errObj?.message || `OpenRouter HTTP ${res.status}`);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let fullText = "";
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) continue;
+      const payload = trimmed.slice(5).trim();
+      if (payload === "[DONE]") continue;
+      try {
+        const json = JSON.parse(payload);
+        const delta = json.choices?.[0]?.delta?.content;
+        if (typeof delta === "string") {
+          fullText += delta;
+        }
+      } catch {
+        // Ignore partial SSE chunks
+      }
+    }
   }
 
-  const choices = data.choices as Array<{ message?: { content?: string } }> | undefined;
-  return choices?.[0]?.message?.content || "";
+  return fullText;
+}
+
+async function streamGemini(modelId: string, prompt: string): Promise<string> {
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (!geminiKey) throw new Error("GEMINI_API_KEY is not set.");
+
+  const ai = new GoogleGenAI({ apiKey: geminiKey });
+  const stream = await ai.models.generateContentStream({
+    model: modelId,
+    contents: `${SYSTEM_PROMPT}\n\n${prompt}`,
+    config: {
+      temperature: 0.4,
+      maxOutputTokens: 65536,
+      thinkingConfig: { thinkingBudget: 8192 },
+    },
+  });
+
+  let fullText = "";
+  for await (const chunk of stream) {
+    if (chunk.text) {
+      fullText += chunk.text;
+    }
+  }
+  return fullText;
 }
 
 export const generateCodeReply = internalAction({
@@ -80,31 +136,31 @@ export const generateCodeReply = internalAction({
       const recentCleanHistory = history
         .filter((m) => !m.content.startsWith("⚠️"))
         .slice(-4)
-        .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 2000)}`)
+        .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 2500)}`)
         .join("\n\n");
 
-      const fullContents = `Recent context:\n${recentCleanHistory}\n\nUser: ${prompt}`;
+      const fullContents = `Recent context:\n${recentCleanHistory}\n\nUser request:\n${prompt}`;
 
       let reply = "";
       let lastError = "";
 
-      type Step = { provider: "gemini" | "openrouter"; model: string };
+      type Step = { provider: "gemini" | "openrouter" | "mistral"; model: string };
 
       const pipelines: Record<string, Step[]> = {
-        "opencode-qwen": [
-          { provider: "openrouter", model: "qwen/qwen-2.5-coder-32b-instruct:free" },
-          { provider: "gemini", model: "gemini-3.8-flash" },
-          { provider: "gemini", model: "gemini-3.6-flash" },
-        ],
-        "opencode-llama": [
-          { provider: "openrouter", model: "meta-llama/llama-3.3-70b-instruct:free" },
-          { provider: "gemini", model: "gemini-3.8-flash" },
-          { provider: "gemini", model: "gemini-3.6-flash" },
-        ],
         "gemini-pro": [
+          { provider: "gemini", model: "gemini-3.8-pro" },
           { provider: "gemini", model: "gemini-3.8-flash" },
-          { provider: "gemini", model: "gemini-3.6-flash" },
-          { provider: "openrouter", model: "qwen/qwen-2.5-coder-32b-instruct:free" },
+          { provider: "openrouter", model: "openrouter/free" },
+        ],
+        "openrouter-auto": [
+          { provider: "openrouter", model: "openrouter/free" },
+          { provider: "gemini", model: "gemini-3.8-pro" },
+          { provider: "gemini", model: "gemini-3.8-flash" },
+        ],
+        "mistral-codestral": [
+          { provider: "mistral", model: "codestral-latest" },
+          { provider: "gemini", model: "gemini-3.8-pro" },
+          { provider: "openrouter", model: "openrouter/free" },
         ],
       };
 
@@ -113,21 +169,27 @@ export const generateCodeReply = internalAction({
       for (const step of selectedPipeline) {
         try {
           if (step.provider === "openrouter") {
-            reply = await callOpenRouter(step.model, fullContents);
+            reply = await streamOpenAICompatible(
+              OPENROUTER_API_URL,
+              process.env.OPENROUTER_API_KEY,
+              "OPENROUTER",
+              step.model,
+              fullContents,
+              {
+                "HTTP-Referer": "https://vercel.app",
+                "X-Title": "NexaCode AI Studio",
+              }
+            );
+          } else if (step.provider === "mistral") {
+            reply = await streamOpenAICompatible(
+              MISTRAL_API_URL,
+              process.env.MISTRAL_API_KEY,
+              "MISTRAL",
+              step.model,
+              fullContents
+            );
           } else {
-            const geminiKey = process.env.GEMINI_API_KEY;
-            if (!geminiKey) throw new Error("GEMINI_API_KEY is not set.");
-            const ai = new GoogleGenAI({ apiKey: geminiKey });
-            const response = await ai.models.generateContent({
-              model: step.model,
-              contents: `${SYSTEM_PROMPT}\n\n${fullContents}`,
-              config: {
-                maxOutputTokens: 32768,
-                thinkingConfig: { thinkingBudget: 2048 },
-                abortSignal: AbortSignal.timeout(95_000),
-              },
-            });
-            reply = response.text || "";
+            reply = await streamGemini(step.model, fullContents);
           }
 
           if (reply && reply.trim().length > 20) break;
