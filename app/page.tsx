@@ -230,7 +230,7 @@ export default function StudioPage() {
     <div className="flex items-center gap-3">
       {!isSignedIn ? (
         <SignInButton mode="modal">
-          <button className="rounded-xl bg-gradient-to-r from-cyan-400 to-fuchsia-500 px-5 py-2 text-sm font-bold text-slate-950 hover:opacity-90 transition-all shadow-lg shadow-fuchsia-500/30">
+          <button className="rounded-xl bg-linear-to-r from-cyan-400 to-fuchsia-500 px-5 py-2 text-sm font-bold text-slate-950 hover:opacity-90 transition-all shadow-lg shadow-fuchsia-500/30">
             Sign In
           </button>
         </SignInButton>
