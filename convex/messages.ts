@@ -48,21 +48,27 @@ export const enqueuePrompt = mutation({
         userId: identity.subject,
       });
 
-      const periodEnd = sub?.currentPeriodEnd
-        ? new Date(sub.currentPeriodEnd).getTime()
-        : sub?.currentPeriodStart
-        ? new Date(sub.currentPeriodStart).getTime() + THIRTY_DAYS_MS
-        : sub?.createdAt
-        ? new Date(sub.createdAt).getTime() + THIRTY_DAYS_MS
-        : 0;
-
-      const isProValid =
-        Boolean(sub && (sub.status === "active" || sub.status === "trialing")) &&
-        periodEnd > Date.now();
-
-      if (!isProValid) {
+      if (!sub) {
         throw new Error(
-          "Your 30-day Pro plan has expired or is inactive. Upgrade to Pro to use Gemini 3.8 Pro and Mistral Codestral."
+          "Pro plan required to use Gemini 3.8 Pro and Mistral Codestral."
+        );
+      }
+
+      const periodEnd = sub.currentPeriodEnd
+        ? new Date(sub.currentPeriodEnd).getTime()
+        : sub.currentPeriodStart
+        ? new Date(sub.currentPeriodStart).getTime() + THIRTY_DAYS_MS
+        : sub.createdAt
+        ? new Date(sub.createdAt).getTime() + THIRTY_DAYS_MS
+        : Date.now() + THIRTY_DAYS_MS;
+
+      const isActiveStatus = sub.status === "active" || sub.status === "trialing";
+      const isExpired =
+        !isActiveStatus || (Boolean(sub.cancelAtPeriodEnd) && periodEnd <= Date.now());
+
+      if (isExpired) {
+        throw new Error(
+          "Your Pro subscription has ended. Upgrade to Pro to unlock Gemini 3.8 Pro and Mistral Codestral."
         );
       }
     }

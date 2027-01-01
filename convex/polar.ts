@@ -74,16 +74,16 @@ export const getSubscriptionStatus = query({
       ? new Date(sub.currentPeriodStart).getTime() + THIRTY_DAYS_MS
       : sub.createdAt
       ? new Date(sub.createdAt).getTime() + THIRTY_DAYS_MS
-      : 0;
+      : Date.now() + THIRTY_DAYS_MS;
 
-    const isNotExpired = periodEnd > Date.now();
     const isActiveStatus = sub.status === "active" || sub.status === "trialing";
-    const isPro = Boolean(isActiveStatus && isNotExpired);
+    const isExpired =
+      !isActiveStatus || (Boolean(sub.cancelAtPeriodEnd) && periodEnd <= Date.now());
 
     return {
-      isPro,
+      isPro: !isExpired,
       expiresAt: periodEnd,
-      status: isNotExpired ? sub.status : "expired",
+      status: isExpired ? "expired" : sub.status,
     };
   },
 });

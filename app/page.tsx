@@ -128,24 +128,19 @@ export default function StudioPage() {
       setProducts(data.products ?? new Array());
 
       const sub = data.sub;
-      const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
-      const periodEnd = sub?.expiresAt
-        ? Number(sub.expiresAt)
-        : sub?.currentPeriodEnd
-        ? new Date(sub.currentPeriodEnd).getTime()
-        : sub?.currentPeriodStart
-        ? new Date(sub.currentPeriodStart).getTime() + THIRTY_DAYS_MS
-        : sub?._creationTime
-        ? sub._creationTime + THIRTY_DAYS_MS
-        : 0;
+      const activePro = Boolean(
+        sub?.isPro ||
+          sub?.isSubscribed ||
+          sub?.hasSubscription ||
+          sub?.status === "active" ||
+          sub?.status === "trialing"
+      );
 
-      const activePro = Boolean(sub?.isPro && periodEnd > Date.now());
       setIsPro(activePro);
-      setExpiresAt(periodEnd > 0 ? periodEnd : null);
+      setExpiresAt(sub?.expiresAt ? Number(sub.expiresAt) : null);
 
-      // Automatically switch back to free agent if 30-day Pro plan expired
       if (!activePro) {
-        setAgent((curr) => (curr === "openrouter-auto" ? curr : "openrouter-auto"));
+        setAgent("openrouter-auto");
       } else {
         setAgent((curr) => (curr === "openrouter-auto" ? "gemini-pro" : curr));
       }
@@ -160,22 +155,6 @@ export default function StudioPage() {
   useEffect(() => {
     if (isLoaded) loadData();
   }, [isLoaded, isSignedIn, loadData]);
-
-  // Auto-turn off PRO badge the instant 30 days expires even while tab is open
-  useEffect(() => {
-    if (!isPro || !expiresAt) return;
-    const msLeft = expiresAt - Date.now();
-    if (msLeft <= 0) {
-      setIsPro(false);
-      setAgent("openrouter-auto");
-      return;
-    }
-    const timer = setTimeout(() => {
-      setIsPro(false);
-      setAgent("openrouter-auto");
-    }, Math.min(msLeft, 2_147_483_647));
-    return () => clearTimeout(timer);
-  }, [isPro, expiresAt]);
 
   const lastMessage = messages[messages.length - 1];
   const isStale = lastMessage?.createdAt
@@ -202,7 +181,7 @@ export default function StudioPage() {
   const handleAgentChange = (nextAgent: string) => {
     const selected = AGENTS.find((a) => a.id === nextAgent);
     if (selected?.proOnly && !isPro) {
-      setError("Gemini 3.8 Pro and Mistral Codestral require an active 30-day Pro plan.");
+      setError("Gemini 3.8 Pro and Mistral Codestral require an active Pro plan.");
       navigate("upgrade");
       return;
     }
@@ -238,7 +217,7 @@ export default function StudioPage() {
 
     const selected = AGENTS.find((a) => a.id === agent);
     if (selected?.proOnly && !isPro) {
-      setError("Your 30-day Pro plan has ended. Upgrade to unlock Gemini 3.8 Pro & Mistral Codestral.");
+      setError("Your Pro subscription has ended. Upgrade to unlock Gemini 3.8 Pro & Mistral Codestral.");
       return;
     }
 
@@ -269,9 +248,9 @@ export default function StudioPage() {
 
   const proProduct = products?.at(0);
   const daysLeft =
-    isPro && expiresAt
+    isPro && expiresAt && expiresAt > Date.now()
       ? Math.max(1, Math.ceil((expiresAt - Date.now()) / (1000 * 60 * 60 * 24)))
-      : 0;
+      : null;
 
   const navLink = (v: View) => (
     <button
@@ -299,7 +278,7 @@ export default function StudioPage() {
         <div className="flex items-center gap-2.5 text-sm text-slate-200">
           {isPro && (
             <span className="rounded-full bg-emerald-400/20 border border-emerald-400/40 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
-              PRO • {daysLeft}d left
+              {daysLeft ? `PRO • ${daysLeft}d left` : "PRO"}
             </span>
           )}
           <span className="truncate max-w-32 font-medium">
@@ -354,7 +333,7 @@ export default function StudioPage() {
 
             <p className="text-lg text-slate-300 max-w-xl leading-relaxed">
               Start free with OpenRouter Smart Coder, or unlock Gemini 3.8 Pro and Mistral
-              Codestral with a 30-day Pro pass for photorealistic 3D simulations and full-stack apps.
+              Codestral with a monthly Pro pass for photorealistic 3D simulations and full-stack apps.
             </p>
 
             <div className="flex flex-wrap gap-4 pt-2">
@@ -424,12 +403,12 @@ export default function StudioPage() {
               {isPro ? "✓" : "⚡"}
             </div>
             <h2 className="text-2xl font-extrabold text-white mb-3">
-              {isPro ? `Pro Plan Active (${daysLeft} days left)` : "Unlock Pro Agents (30 Days)"}
+              {isPro ? "Pro Plan Active" : "Unlock Pro Agents (Monthly)"}
             </h2>
             <p className="text-slate-300 mb-6">
               {isPro
-                ? "Gemini 3.8 Pro and Mistral Codestral are unlocked for your current 30-day period."
-                : "Get 30 days of access to Google Gemini 3.8 Pro and Mistral Codestral. Automatically reverts to the free tier when the month ends."}
+                ? "Gemini 3.8 Pro and Mistral Codestral are unlocked for your active billing cycle."
+                : "Get monthly access to Google Gemini 3.8 Pro and Mistral Codestral. Automatically reverts to the free tier when the month ends."}
             </p>
             {error && <p className="text-sm text-rose-400 mb-6">{error}</p>}
             {isPro ? (
@@ -447,7 +426,7 @@ export default function StudioPage() {
                 onClick={() => handleCheckout(proProduct.id)}
                 className="w-full rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 font-extrabold text-slate-950 shadow-xl hover:opacity-95 disabled:opacity-60 transition-all"
               >
-                {checkingOut ? "Opening Checkout..." : `Get ${proProduct.name} (30 Days)`}
+                {checkingOut ? "Opening Checkout..." : `Get ${proProduct.name} - Pro`}
               </button>
             ) : (
               <p className="text-sm text-amber-300 mb-6">No Polar products found.</p>
