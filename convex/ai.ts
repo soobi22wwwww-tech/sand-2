@@ -20,13 +20,15 @@ When building 3D scenes, Three.js / React Three Fiber simulations, or interactiv
 3. COMPLETE CODE:
    - Always output complete, runnable, self-contained, production-ready code from start to finish without placeholders, omissions, or truncation.`;
 
+const OPENROUTER_API_URL = ["https://openrouter.ai", "api", "v1", "chat", "completions"].join("/");
+
 async function callOpenRouter(modelId: string, prompt: string): Promise<string> {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
     throw new Error("OPENROUTER_API_KEY is not set in Convex Environment Variables.");
   }
 
-  const res = await fetch("https://openrouter.ai", {
+  const res = await fetch(OPENROUTER_API_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -42,14 +44,25 @@ async function callOpenRouter(modelId: string, prompt: string): Promise<string> 
       ],
       max_tokens: 16384,
     }),
-    signal: AbortSignal.timeout(240_000),
+    // Fail fast (40s) if free OpenRouter queue is slow so Gemini takes over immediately
+    signal: AbortSignal.timeout(40_000),
   });
 
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.error?.message || `OpenRouter HTTP ${res.status}`);
+  const text = await res.text();
+  let data: Record<string, unknown>;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`OpenRouter returned non-JSON (HTTP ${res.status})`);
   }
-  return data.choices?.[0]?.message?.content || "";
+
+  if (!res.ok) {
+    const errObj = data.error as { message?: string } | undefined;
+    throw new Error(errObj?.message || `OpenRouter HTTP ${res.status}`);
+  }
+
+  const choices = data.choices as Array<{ message?: { content?: string } }> | undefined;
+  return choices?.[0]?.message?.content || "";
 }
 
 export const generateCodeReply = internalAction({
@@ -80,27 +93,22 @@ export const generateCodeReply = internalAction({
       const pipelines: Record<string, Step[]> = {
         "opencode-qwen": [
           { provider: "openrouter", model: "qwen/qwen-2.5-coder-32b-instruct:free" },
-          { provider: "openrouter", model: "openrouter/free" },
           { provider: "gemini", model: "gemini-3.8-flash" },
+          { provider: "gemini", model: "gemini-3.6-flash" },
         ],
         "opencode-llama": [
           { provider: "openrouter", model: "meta-llama/llama-3.3-70b-instruct:free" },
-          { provider: "openrouter", model: "openrouter/free" },
           { provider: "gemini", model: "gemini-3.8-flash" },
-        ],
-        "opencode-deepseek": [
-          { provider: "openrouter", model: "deepseek/deepseek-r1:free" },
-          { provider: "openrouter", model: "openrouter/free" },
-          { provider: "gemini", model: "gemini-3.8-flash" },
+          { provider: "gemini", model: "gemini-3.6-flash" },
         ],
         "gemini-pro": [
           { provider: "gemini", model: "gemini-3.8-flash" },
           { provider: "gemini", model: "gemini-3.6-flash" },
-          { provider: "openrouter", model: "openrouter/free" },
+          { provider: "openrouter", model: "qwen/qwen-2.5-coder-32b-instruct:free" },
         ],
       };
 
-      const selectedPipeline = pipelines[agent || "opencode-qwen"] || pipelines["opencode-qwen"];
+      const selectedPipeline = pipelines[agent || "gemini-pro"] || pipelines["gemini-pro"];
 
       for (const step of selectedPipeline) {
         try {
@@ -116,22 +124,22 @@ export const generateCodeReply = internalAction({
               config: {
                 maxOutputTokens: 32768,
                 thinkingConfig: { thinkingBudget: 2048 },
-                abortSignal: AbortSignal.timeout(240_000),
+                abortSignal: AbortSignal.timeout(95_000),
               },
             });
             reply = response.text || "";
           }
 
-          if (reply) break;
+          if (reply && reply.trim().length > 20) break;
         } catch (err: unknown) {
           lastError = err instanceof Error ? err.message : String(err);
           console.error(`${step.provider}/${step.model} failed:`, lastError);
-          await new Promise((r) => setTimeout(r, 1000));
+          await new Promise((r) => setTimeout(r, 800));
         }
       }
 
       if (!reply) {
-        reply = `⚠️ All AI agents are currently busy (${lastError}). Please click Send again.`;
+        reply = `⚠️ AI servers are temporarily busy (${lastError}). Please click Send again.`;
       }
 
       await ctx.runMutation(internal.messages.saveAssistantMessage, {
