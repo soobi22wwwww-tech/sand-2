@@ -40,9 +40,9 @@ async function callOpenRouter(modelId: string, prompt: string): Promise<string> 
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: prompt },
       ],
-      max_tokens: 8192,
+      max_tokens: 16384,
     }),
-    signal: AbortSignal.timeout(90_000),
+    signal: AbortSignal.timeout(240_000),
   });
 
   const data = await res.json();
@@ -116,7 +116,7 @@ export const generateCodeReply = internalAction({
               config: {
                 maxOutputTokens: 32768,
                 thinkingConfig: { thinkingBudget: 2048 },
-                abortSignal: AbortSignal.timeout(90_000),
+                abortSignal: AbortSignal.timeout(240_000),
               },
             });
             reply = response.text || "";
