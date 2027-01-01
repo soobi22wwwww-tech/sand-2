@@ -86,7 +86,7 @@ export function HeroPreview() {
           <span className="text-[11px] font-mono text-emerald-400 shrink-0">{progress}%</span>
         </div>
 
-        <div className="p-4 min-h-[235px] bg-slate-950/60 font-mono text-xs leading-relaxed text-emerald-300 overflow-hidden">
+        <div className="p-4 min-h-58.75 bg-slate-950/60 font-mono text-xs leading-relaxed text-emerald-300 overflow-hidden">
           <pre className="whitespace-pre-wrap">
             <code>
               {current.code.slice(0, typedChars)}
